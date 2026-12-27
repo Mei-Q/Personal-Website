@@ -2,8 +2,11 @@ import type { MetadataRoute } from "next";
 import { siteConfig } from "@/site.config";
 import { withBasePath } from "@/lib/utils";
 
-export default function manifest(): MetadataRoute.Manifest {
-  return {
+// An explicit route preserves the basePath-aware manifest link from lib/seo.
+export const dynamic = "force-static";
+
+export function GET() {
+  const manifest: MetadataRoute.Manifest = {
     name: siteConfig.name,
     short_name: siteConfig.shortName,
     description: siteConfig.description,
@@ -19,4 +22,7 @@ export default function manifest(): MetadataRoute.Manifest {
       }
     ]
   };
+  return Response.json(manifest, {
+    headers: { "Content-Type": "application/manifest+json" }
+  });
 }

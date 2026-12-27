@@ -62,7 +62,7 @@ export function byDateDesc<T extends { date?: string; year?: number }>(a: T, b: 
 
 export function getCollectionHref(collection: string, slug?: string) {
   const base = `/${collection}`;
-  return slug ? `${base}/${slug}` : base;
+  return slug ? `${base}/${encodeURIComponent(slug)}` : base;
 }
 
 export function collectionLabel(collection: string) {
@@ -95,7 +95,11 @@ export function escapeXml(input: string) {
 }
 
 export function normalizeRouteParam(value: string) {
-  return decodeURIComponent(value).trim();
+  try {
+    return decodeURIComponent(value).trim().normalize("NFC");
+  } catch {
+    return value.trim().normalize("NFC");
+  }
 }
 
 export function languageLabel(language?: string) {

@@ -1,0 +1,64 @@
+地图学与计算机制图 GMT 绘图 Linux 基本命令操作 Bash 终端 Shell 脚本
+echo Hello World history 日志文件 myplot.sh 修改文件名和输出格式 figurename
+gmt begin gmt end coast plot grdimage 海岸线 区域海岸线图 绘制地震点 地震地区图
+stations.txt 地形起伏图 底图下载 远程服务器 脚本执行 工作目录 PDF 和 PNG 格式
+
+一、实验目的
+1. 掌握Linux 基本命令操作；
+2. 掌握GMT 绘图命令coast、gmt begin、gmt end；
+3. 掌握GMT 绘图命令plot 、grdimage。
+二、实验内容
+1.使用Linux 基础命令，并生成history 的.log 文件；
+2.采用GMT 绘制区域海岸线；
+3.采用GMT 绘制地震点；
+4.采用GMT 绘制地形起伏图。
+三、实验步骤
+1.使用Linux 基础命令，并生成history 的.log 文件
+（1）新建文件夹
+（2）打开新建文件夹，并鼠标右键打开“Open Git Bash here”进入Linux 终端
+（3）在终端输入相应指令（如：$ echo "Hello World"、 $ echo $SHELL、$ pwd、$ ls、
+$ cd、$ cat output 等）
+（4）最后通过history 指令生成历史命令文件（.log）
+2. 采用GMT 绘制区域海岸线
+（1）启动Bash 进入Linux 终端运行GMT
+（2）生成脚本模板 继续在bash 中敲入：gmt --new-script > mycoast.sh
+（3）查看并编辑脚本文件 Bash 脚本文件是一个纯文本文件，可以直接用文本编辑器
+打开。 采用 Notepad++ 双击打开 mycoast.sh 后会看到如下内容:
+（4）在figurename 处修改文件名和输出格式
+（5）在 gmt begin 和 gmt end 中间添加 GMT 命令并添加命令注释，将脚本修改如
+下:
+（6）保存脚本文件后执行脚本以绘图
+（7）待脚本执行完成后，工作目录中将生成 PDF 和 PNG 格式的文件，双击打开将看
+到如下图所示的图片：
+3. 采用GMT 绘制地震点
+（2）生成脚本模板 继续在bash 中敲入：gmt --new-script > myplot.sh
+（3 ）用cat 命令将搜集到的近期发生地震地区的经纬度数据写入到文件
+stations.txt 中
+（4）查看stations.txt 文件，如下图：
+（5）查看并编辑脚本文件myplot.sh ，在figurename 处修改文件名和输出格式以及
+在 gmt begin 和 gmt end 中间添加 GMT 命令并添加命令注释，将脚本修改如下:
+（6）保存脚本文件后执行脚本以绘图，待脚本执行完成后，工作目录中将生成 PDF 和
+PNG 格式的文件，双击打开将看到如下图所示的图片：
+4. 采用GMT 绘制地形起伏图
+（2）生成脚本模板 继续在bash 中敲入：gmt --new-script >mygrdimage.sh
+（3 ）用cat 命令将该区域内近期发生地震地区的经纬度数据写入到文件
+（5）查看并编辑脚本文件mygrdimage.sh ，在figurename 处修改文件名和输出格式
+以及在 gmt begin 和 gmt end 中间添加 GMT 命令并添加命令注释，将脚本修改如下:
+PNG 格式的文件，双击打开将看到如下图所示的图片
+四、实验结果
+1.history 的.log 文件
+2. 区域海岸线图
+3.地震地区图
+4.地形起伏图
+五、实验感想
+通过这两次实验，我掌握了Linux 基本命令的操作和掌握了GMT 绘图命令coast、
+plot 、grdimage、gmt begin、gmt end 的使用。在实验过程中也使用Linux 基本命令
+生成了history 的.log 文件以及使用GMT 绘制了区域海岸线、绘制了地震点、绘制了
+地形起伏图。实验过程中也有一些注意事项：
+（1）在打开Linux 终端前建议先新建一个文件夹，在该文件夹内打开终端，这样
+由终端生成的文件就保存在改文件夹内，以免生成的文件保存在根目录下，不易查找。
+（2）在使用Linux 终端输入指令时，要特别注意用空格分隔开不同单词（语义）
+（3）在采用GMT 绘制地形起伏图时，需要从远程服务器端下载底图文件，因此第
+一次运行时需要等较长时间
+（4）在使用GMT 绘图时要清楚每部分命令的作用和参数设置以及在脚本中要添加
+相应的注释

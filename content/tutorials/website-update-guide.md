@@ -17,10 +17,10 @@ cover: "/images/tutorial-stack.svg"
 
 ## 项目目录
 
-当前网站项目位于：
+请从包含 `package.json` 的项目根目录运行命令。下文以 Windows 路径为例，请根据实际位置调整。
 
 ```text
-D:\Sweet_Lemon\Desktop\Personal website
+F:\Personal website
 ```
 
 常用目录如下：
@@ -661,19 +661,19 @@ draft: false
 进入项目目录：
 
 ```powershell
-cd "D:\Sweet_Lemon\Desktop\Personal website"
+cd "F:\Personal website"
 ```
 
-如果 Node.js 已经加入系统 PATH，可以运行：
+使用 Node.js 24，首次运行前先用 `npm ci` 安装依赖。随后启动开发服务：
 
 ```powershell
 npm run dev
 ```
 
-如果你使用的是 `E:\node` 下的 Node.js，可以运行：
+如果 PowerShell 不允许执行 npm.ps1，可以运行：
 
 ```powershell
-E:\node\npm.cmd run dev
+npm.cmd run dev
 ```
 
 启动成功后，在浏览器打开：
@@ -682,15 +682,15 @@ E:\node\npm.cmd run dev
 http://localhost:3000
 ```
 
-修改 Markdown 文件后，一般刷新页面就能看到变化。
+启动开发服务时会自动生成下载副本、分享图和 PDF 阅读器资源。修改文章或资料后，若预览或下载内容未更新，请重新启动开发服务。
 
 ## 发布前内容校验
 
 在正式推送前，建议先运行内容校验脚本：
 
 ```powershell
-cd "D:\Sweet_Lemon\Desktop\Personal website"
-E:\node\npm.cmd run validate:content
+cd "F:\Personal website"
+npm.cmd run validate:content
 ```
 
 这个脚本会检查：
@@ -706,9 +706,9 @@ E:\node\npm.cmd run validate:content
 确认内容没问题后，把修改提交到 GitHub：
 
 ```powershell
-cd "D:\Sweet_Lemon\Desktop\Personal website"
+cd "F:\Personal website"
 
-git remote set-url origin https://github.com/Mei-Q/Personal-Website.git
+git status --short
 git add -A
 git commit -m "Update website"
 git push -u origin main
@@ -776,7 +776,7 @@ git config --global http.sslVerify true
 然后重新推送：
 
 ```powershell
-git --git-dir=gitdata-test --work-tree=. push origin main
+git push origin main
 ```
 
 ## 推荐维护习惯
@@ -793,20 +793,20 @@ git --git-dir=gitdata-test --work-tree=. push origin main
 最常用的完整流程如下：
 
 ```powershell
-cd "D:\Sweet_Lemon\Desktop\Personal website"
+cd "F:\Personal website"
 
 # 1. 修改或新增 Markdown 内容
 # 2. 把图片放入 public/images，PDF/DOCX 等文件放入 public/files
 # 3. 本地预览
-E:\node\npm.cmd run dev
+npm.cmd run dev
 
 # 4. 另开一个 PowerShell 窗口检查内容并提交推送
-E:\node\npm.cmd run validate:content
+npm.cmd run validate:content
 
-git --git-dir=gitdata-test --work-tree=. status --short
-git --git-dir=gitdata-test --work-tree=. add .
-git --git-dir=gitdata-test --work-tree=. commit -m "Update site content"
-git --git-dir=gitdata-test --work-tree=. push origin main
+git status --short
+git add .
+git commit -m "Update site content"
+git push origin main
 ```
 
 这样就可以完成一次内容更新。

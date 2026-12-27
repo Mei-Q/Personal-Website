@@ -10,6 +10,7 @@ import {
   byDateDesc,
   formatMonth,
   getCollectionHref,
+  normalizeRouteParam,
   parseDateValue,
   uniq
 } from "@/lib/utils";
@@ -183,7 +184,7 @@ function inferAttachmentType(href: string) {
 }
 
 function attachmentLabelFromHref(href: string) {
-  return decodeURIComponent(href.split(/[?#]/)[0]?.split("/").pop() ?? href);
+  return normalizeRouteParam(href.split(/[?#]/)[0]?.split("/").pop() ?? href);
 }
 
 function formatFileSize(bytes: number) {
@@ -245,12 +246,15 @@ function readDocumentSearchText(filePath: string) {
   const extractedText = markdownDocument
     ? stripMarkdown(markdownDocument.content)
     : extractDocumentText(filePath);
-  const textPath = filePath.replace(path.extname(filePath), ".txt");
+  const textPath = filePath.slice(0, -extension.length) + ".txt";
   const sidecarText =
     extension !== ".txt" && fs.existsSync(textPath)
       ? fs.readFileSync(textPath, "utf8").trim()
       : "";
-  const value = [extractedText, sidecarText].filter(Boolean).join("\n\n");
+  const value = [extractedText, sidecarText]
+    .filter(Boolean)
+    .join("\n\n")
+    .replace(/([\u3400-\u9fff])\r?\n(?=[\u3400-\u9fff])/g, "$1");
 
   documentTextCache.set(filePath, value);
   return value;
@@ -261,7 +265,7 @@ function readDocumentMetadata(filePath: string) {
 
   const extension = path.extname(filePath).toLowerCase();
   const markdownDocument = isMarkdownDocument(extension) ? readMarkdownDocument(filePath) : null;
-  const metadataPath = filePath.replace(path.extname(filePath), ".json");
+  const metadataPath = filePath.slice(0, -extension.length) + ".json";
   const markdownData = (markdownDocument?.data ?? {}) as Record<string, unknown>;
   let value = markdownData;
 
@@ -326,7 +330,7 @@ function getDocumentSearchTextForItem(item: ContentItem) {
     .filter((filePath) => {
       const data = readDocumentMetadata(filePath);
       const slug = data.slug ? String(data.slug) : slugFromDocumentFile(filePath);
-      return slug === item.slug;
+      return canShowDraft(Boolean(data.draft)) && slug === item.slug;
     })
     .map((filePath) => readDocumentSearchText(filePath))
     .filter(Boolean)
@@ -335,7 +339,7 @@ function getDocumentSearchTextForItem(item: ContentItem) {
 function normalizeDocumentItem(collection: Collection, filePath: string): ContentItem {
   const data = readDocumentMetadata(filePath);
   const stat = fs.statSync(filePath);
-  const href = `/${path.relative(publicRoot, filePath).replace(/\\/g, "/")}`;
+  const href = `/${path.relative(publicRoot, filePath).split(path.sep).map(encodeURIComponent).join("/")}`;
   const fileType = inferAttachmentType(href) ?? "FILE";
   const slug = data.slug ? String(data.slug) : slugFromDocumentFile(filePath);
   const title = String(data.title ?? titleFromDocumentFile(filePath));
@@ -343,6 +347,7 @@ function normalizeDocumentItem(collection: Collection, filePath: string): Conten
   const body = data.body ? String(data.body).trim() : "";
   const stats = body ? estimateReadingTime(body) : { text: "文件下载", minutes: 1 };
   const primaryAttachment = {
+    rotation: [90, 180, 270].includes(Number(data.pdfRotation)) ? Number(data.pdfRotation) : 0,
     label: String(data.downloadLabel ?? `${title}.${fileType.toLowerCase()}`),
     href,
     type: fileType,
@@ -399,7 +404,13 @@ export function getCollection(collection: Collection) {
     const existing = itemsBySlug.get(item.slug);
 
     if (existing) {
-      existing.attachments.push(...item.attachments);
+      if (!canShowDraft(item.draft)) continue;
+      for (const attachment of item.attachments) {
+        const href = normalizeRouteParam(attachment.href);
+        if (!existing.attachments.some((entry) => normalizeRouteParam(entry.href) === href)) {
+          existing.attachments.push(attachment);
+        }
+      }
       existing.plainText = [existing.plainText, item.plainText].filter(Boolean).join(" ");
       if (!existing.description && item.description) existing.description = item.description;
       if (!existing.language && item.language) existing.language = item.language;
@@ -423,12 +434,14 @@ export function getAllContent() {
 }
 
 export function getContentItem(collection: Collection, slug: string) {
-  return getCollection(collection).find((item) => item.slug === slug) ?? null;
+  const normalized = normalizeRouteParam(slug);
+  return getCollection(collection).find((item) => item.slug.normalize("NFC") === normalized) ?? null;
 }
 
 export function getAdjacentItems(collection: Collection, slug: string) {
   const items = getCollection(collection);
-  const index = items.findIndex((item) => item.slug === slug);
+  const normalized = normalizeRouteParam(slug);
+  const index = items.findIndex((item) => item.slug.normalize("NFC") === normalized);
 
   return {
     previous: index >= 0 ? items[index + 1] ?? null : null,

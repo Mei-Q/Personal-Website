@@ -6,7 +6,8 @@ export type SearchParams = Record<string, string | string[] | undefined>;
 export function getSearchParam(params: SearchParams | undefined, key: string) {
   const value = params?.[key];
   const firstValue = Array.isArray(value) ? value[0] : value;
-  return firstValue ? decodeURIComponent(firstValue).trim() : undefined;
+  // URLSearchParams has already decoded the value, including literal % signs.
+  return firstValue?.trim() || undefined;
 }
 
 export function getContentFilterState(items: ContentItem[], searchParams?: SearchParams) {

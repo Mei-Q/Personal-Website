@@ -19,6 +19,7 @@ export default function CvPage() {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div>
             <SectionHeading
+              as="h1"
               eyebrow="Academic CV"
               title={siteConfig.author.name}
               description={siteConfig.author.bio}

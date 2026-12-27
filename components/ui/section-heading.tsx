@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 type SectionHeadingProps = {
+  as?: "h1" | "h2";
   eyebrow?: string;
   title: string;
   description?: string;
@@ -10,6 +11,7 @@ type SectionHeadingProps = {
 };
 
 export function SectionHeading({
+  as: Heading = "h2",
   eyebrow,
   title,
   description,
@@ -24,7 +26,7 @@ export function SectionHeading({
             {eyebrow}
           </p>
         ) : null}
-        <h2 className="text-2xl font-semibold tracking-normal sm:text-3xl">{title}</h2>
+        <Heading className="text-2xl font-semibold tracking-normal sm:text-3xl">{title}</Heading>
         {description ? (
           <p className="mt-2 max-w-3xl text-sm leading-6 text-[rgb(var(--muted-foreground))]">
             {description}

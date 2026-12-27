@@ -7,6 +7,7 @@ export type Heading = {
 };
 
 export type Attachment = {
+  rotation?: number;
   label: string;
   href: string;
   type?: string;

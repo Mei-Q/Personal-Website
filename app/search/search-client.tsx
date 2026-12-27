@@ -52,11 +52,25 @@ export function SearchClient({ items }: SearchClientProps) {
   );
 
   const results = useMemo(() => {
-    const base = query.trim() ? fuse.search(query.trim()).map((result) => result.item) : items;
-    return base
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const eligible = items
       .filter((item) => collection === "all" || item.collection === collection)
-      .filter((item) => language === "all" || item.language === language)
-      .slice(0, 50);
+      .filter((item) => language === "all" || item.language === language);
+    if (!terms.length) return eligible;
+
+    // Prefer literal matches, including queries spanning a title and a PDF keyword.
+    const exact = eligible.filter((item) => {
+      const fields = [item.title, item.description, ...item.tags, ...item.categories,
+        ...item.downloadTypes, item.language, item.plainText].join(" ").toLowerCase();
+      return terms.every((term) => fields.includes(term));
+    });
+    if (exact.length) {
+      return exact.sort((a, b) =>
+        Number(b.title.toLowerCase().includes(terms[0])) - Number(a.title.toLowerCase().includes(terms[0]))
+      );
+    }
+    const allowed = new Set(eligible);
+    return fuse.search(query.trim()).map(({ item }) => item).filter((item) => allowed.has(item));
   }, [collection, fuse, items, language, query]);
 
   return (
@@ -67,7 +81,8 @@ export function SearchClient({ items }: SearchClientProps) {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索标题、摘要、标签、正文、PDF/DOCX 全文或下载资料关键词"
+            aria-label="搜索内容"
+            placeholder="搜索标题、标签、正文或文档关键词，可用空格组合"
             className="min-w-0 flex-1 bg-transparent text-sm outline-none"
           />
         </label>
@@ -119,7 +134,7 @@ export function SearchClient({ items }: SearchClientProps) {
       </div>
 
       <div className="mt-8 space-y-4">
-        <p className="text-sm text-[rgb(var(--muted-foreground))]">找到 {results.length} 条结果</p>
+        <p role="status" className="text-sm text-[rgb(var(--muted-foreground))]">找到 {results.length} 条结果</p>
         {results.length ? (
           results.map((item) => (
             <Link

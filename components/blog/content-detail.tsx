@@ -5,6 +5,7 @@ import { BackToTop } from "@/components/blog/back-to-top";
 import { CodeCopyEnhancer } from "@/components/blog/code-copy-enhancer";
 import { PrevNext } from "@/components/blog/prev-next";
 import { ProgressBar } from "@/components/blog/progress-bar";
+import { PdfReader } from "@/components/blog/pdf-reader";
 import { RelatedContent } from "@/components/blog/related-content";
 import { TableOfContents } from "@/components/blog/table-of-contents";
 import { MdxRenderer } from "@/components/mdx/mdx-renderer";
@@ -132,23 +133,25 @@ function PdfPreview({ item, primary = false }: { item: ContentItem; primary?: bo
         <div>
           <h2 className="text-sm font-semibold">PDF 阅读窗口</h2>
           <p className="mt-1 text-xs text-[rgb(var(--muted-foreground))]">
-            可直接在线阅读；如果浏览器无法预览，请使用右侧或下方按钮下载文件。
+            输入页码后按回车跳转，点击缩放比例可恢复页面宽度。
           </p>
         </div>
-        <a
-          href={href}
-          download
-          className="inline-flex items-center justify-center gap-2 rounded-md border border-[rgb(var(--border))] px-3 py-2 text-sm font-medium hover:border-lab-teal"
-        >
-          <Download className="h-4 w-4" />
-          下载 PDF
-        </a>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
+            <ExternalLink className="h-4 w-4" />
+            打开原文件
+          </a>
+          <a
+            href={href}
+            download
+            className="inline-flex items-center justify-center gap-2 rounded-md border border-[rgb(var(--border))] px-3 py-2 text-sm font-medium hover:border-lab-teal"
+          >
+            <Download className="h-4 w-4" />
+            下载 PDF
+          </a>
+        </div>
       </div>
-      <iframe
-        title={`${pdf.label} PDF 预览`}
-        src={`${href}#toolbar=1&navpanes=0`}
-        className="h-[76vh] min-h-[30rem] w-full rounded-md border border-[rgb(var(--border))] bg-white sm:h-[82vh]"
-      />
+      <PdfReader key={href} href={href} rotation={pdf.rotation ?? 0} />
     </section>
   );
 }

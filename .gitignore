@@ -11,6 +11,7 @@ gitdata-test
 *.tsbuildinfo
 
 # Generated static assets from npm run prepare:static
+public/pdfjs/
 public/og/*.svg
 public/files/posts/*.md
 public/files/posts/*.mdx

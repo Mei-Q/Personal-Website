@@ -25,7 +25,7 @@ export default function AboutPage() {
             width={320}
             height={320}
             className="h-44 w-full rounded-lg border border-[rgb(var(--border))] object-cover"
-            priority
+            preload
           />
           <h1 className="mt-5 text-2xl font-semibold">{siteConfig.author.name}</h1>
           <p className="mt-2 text-sm text-[rgb(var(--muted-foreground))]">

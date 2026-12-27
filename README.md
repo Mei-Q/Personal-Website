@@ -66,10 +66,10 @@
 
 ## 本地运行
 
-推荐使用 Node.js 20。
+项目使用 Next.js 16、React 19 和 Node.js 24。开发和构建前会自动导出源文件、分享图及本地 PDF.js 阅读器资源。
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -79,7 +79,7 @@ npm run dev
 http://localhost:3000
 ```
 
-常用检查：
+本地完整检查按以下顺序执行。类型检查会先生成路由类型，ESLint 需要单独运行，构建完成后会自动校验页面和下载链接。
 
 ```bash
 npm run prepare:static
@@ -148,7 +148,7 @@ public/files/tutorials/python-env-guide.docx
 /tutorials/python-env-guide
 ```
 
-同名 PDF 和 DOCX 会合并到同一个详情页，并在“下载资料”面板中显示多个下载按钮。本地 PDF 附件会自动出现在详情页的“PDF 在线预览”区域。
+同名 PDF 和 DOCX 会合并到同一个详情页，并在“下载资料”面板中显示多个下载按钮。PDF 阅读窗口使用本站托管的 PDF.js，支持翻页、跳页、缩放和旋转，也可以打开原文件或下载。横置扫描件可在同名 JSON 中设置 `"pdfRotation": 90`、`180` 或 `270`，只影响预览。
 
 如果要补充标题、摘要、标签和分类，可以添加同名 JSON 元数据文件：
 
@@ -205,7 +205,13 @@ downloads:
 
 维护建议：文件名使用英文小写和连字符，例如 `research-report-2026.pdf`，避免中文路径和空格导致部署或分享链接不稳定。
 
+搜索优先匹配原文，支持用空格组合标题和正文关键词。当前 5 份 PDF 使用同名 `.txt` 补充检索，包含整理过的关键词、正文或 OCR 片段，手写笔记只提供主题词。替换 PDF 后也请更新索引文本。放入 `public` 的文件可通过网址直接访问，请勿放入私密资料。
+
 ## 内容校验
+
+`npm run build` 结束时自动执行 `npm run validate:build`，根据站点地图检查生成的页面、应用清单链接、下载文件和 PDF 阅读器。
+
+静态镜像还会检查站内导航需要的文件。在 Windows 上，构建脚本会为 Next.js 16 导出的嵌套文件补齐浏览器请求的点分文件名。请使用 `npm run build` 运行完整流程。单独复查静态镜像时，请保留构建时的 `GITHUB_PAGES` 和 `NEXT_PUBLIC_BASE_PATH` 环境变量。
 
 运行：
 
@@ -264,7 +270,7 @@ Vercel 是推荐主站部署方式。
 7. 添加环境变量：
 
 ```text
-NEXT_PUBLIC_SITE_URL=https://personal-website-kappa-gules-63.vercel.app
+NEXT_PUBLIC_SITE_URL=https://personal-website-sweetlemon.vercel.app
 ```
 
 部署完成后检查：
@@ -351,11 +357,17 @@ npm run build
 
 提交并推送内容更新：
 
-```powershell
-git --git-dir=gitdata-test --work-tree=. add .
-git --git-dir=gitdata-test --work-tree=. commit -m "Update content"
-git --git-dir=gitdata-test --work-tree=. push origin main
+```bash
+git add .
+git commit -m "Update content"
+git push origin main
 ```
+
+> 历史遗留说明：早期版本曾把 Git 数据放在 `gitdata-test/` 目录，并通过
+> `git --git-dir=gitdata-test --work-tree=.` 操作。项目迁移目录后该仓库已失效
+> （其 `core.worktree` 仍指向旧的 `D:/Sweet_Lemon/Desktop/4.25个人网站`）。
+> 当前唯一有效的仓库是项目根目录下的 `.git`，请直接使用上面的标准命令。
+> `gitdata-test/` 目录可以安全删除。
 
 ## 主要依赖
 

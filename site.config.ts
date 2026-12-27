@@ -5,7 +5,7 @@ export const siteConfig = {
   shortName: "Sweet Lemon Lab",
   description:
     "一个面向地质三维可视化、科研软件实践、论文阅读和项目开源的个人实验室网站。",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://example.com",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://personal-website-sweetlemon.vercel.app",
   locale: "zh-CN",
   author: {
     name: "Sweet Lemon",

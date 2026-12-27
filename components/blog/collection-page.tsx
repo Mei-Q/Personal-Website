@@ -26,7 +26,7 @@ export function CollectionPage({
 
   return (
     <Container className="py-8 sm:py-10">
-      <SectionHeading eyebrow={eyebrow} title={title} description={description} />
+      <SectionHeading as="h1" eyebrow={eyebrow} title={title} description={description} />
       <Suspense
         fallback={
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8">

@@ -88,7 +88,7 @@ export default function HomePage() {
               width={72}
               height={72}
               className="h-16 w-16 rounded-lg border border-[rgb(var(--border))]"
-              priority
+              preload
             />
             <div className="min-w-0">
               <p className="font-semibold">{siteConfig.author.name}</p>

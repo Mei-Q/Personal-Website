@@ -17,6 +17,7 @@ export default function CategoriesPage() {
   return (
     <Container className="py-10">
       <SectionHeading
+        as="h1"
         eyebrow="Categories"
         title="分类索引"
         description="分类更适合表达内容栏目，标签更适合表达横向主题。"

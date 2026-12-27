@@ -18,6 +18,7 @@ export default function ArchivePage() {
   return (
     <Container className="py-10">
       <SectionHeading
+        as="h1"
         eyebrow="Archive"
         title="内容归档"
         description="长期积累后，可以按年份和月份快速回看研究文章、论文笔记、教程和项目记录。"

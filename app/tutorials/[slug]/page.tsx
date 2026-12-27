@@ -5,7 +5,7 @@ import { getAdjacentItems, getCollection, getContentItem } from "@/lib/content";
 import { createContentMetadata } from "@/lib/seo";
 
 type PageProps = {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 };
 
 export const dynamicParams = false;
@@ -14,15 +14,17 @@ export function generateStaticParams() {
   return getCollection("tutorials").map((item) => ({ slug: item.slug }));
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
-  const item = getContentItem("tutorials", params.slug);
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const item = getContentItem("tutorials", slug);
   if (!item) return {};
   return createContentMetadata(item);
 }
 
-export default function TutorialDetailPage({ params }: PageProps) {
-  const item = getContentItem("tutorials", params.slug);
+export default async function TutorialDetailPage({ params }: PageProps) {
+  const { slug } = await params;
+  const item = getContentItem("tutorials", slug);
   if (!item) notFound();
-  const adjacent = getAdjacentItems("tutorials", params.slug);
+  const adjacent = getAdjacentItems("tutorials", slug);
   return <ContentDetail item={item} previous={adjacent.previous} next={adjacent.next} />;
 }

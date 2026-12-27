@@ -161,6 +161,10 @@ function validateDocumentMetadata(filePath) {
     pushIssue(errors, filePath, "metadata.description should be a string.");
   }
 
+  if (data.pdfRotation !== undefined && ![0, 90, 180, 270].includes(data.pdfRotation)) {
+    pushIssue(errors, filePath, "metadata.pdfRotation must be 0, 90, 180 or 270.");
+  }
+
   validateBooleanField(filePath, data, "draft");
   validateBooleanField(filePath, data, "featured");
   validateStringArrayField(filePath, data, "tags");

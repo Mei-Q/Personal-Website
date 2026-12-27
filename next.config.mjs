@@ -4,6 +4,8 @@ const githubPagesBasePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/Personal-Webs
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Keep project instructions under manual control during local development.
+  agentRules: false,
   ...(isGithubPages
     ? {
         output: "export",

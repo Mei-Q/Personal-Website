@@ -17,6 +17,7 @@ export default function TagsPage() {
   return (
     <Container className="py-10">
       <SectionHeading
+        as="h1"
         eyebrow="Tags"
         title="标签索引"
         description="标签用于跨文章、论文、项目和教程聚合同一主题。"
