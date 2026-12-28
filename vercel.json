@@ -1,6 +1,9 @@
 {
-  "framework": "nextjs",
-  "installCommand": "npm install",
-  "buildCommand": "npm run build",
+  "framework": null,
+  "installCommand": "npm ci --include=dev",
+  "buildCommand": "STATIC_EXPORT=true npm run build",
+  "outputDirectory": "out",
+  "cleanUrls": true,
+  "trailingSlash": false,
   "devCommand": "npm run dev"
 }

@@ -259,14 +259,14 @@ analytics: {
 
 ## 部署到 Vercel
 
-Vercel 是推荐主站部署方式。
+Vercel 主站使用 Next.js 静态导出，保留原有的无扩展名网址。仓库中的 `vercel.json` 设置了以下构建参数。本地常规的 `npm run build` 和 `npm start` 仍使用 Next.js 服务器。
 
 1. 将代码推送到 GitHub。
 2. 在 Vercel 导入仓库。
-3. Framework Preset 选择 `Next.js`。
-4. Build Command 使用 `npm run build`。
-5. Install Command 使用 `npm install` 或 `npm ci`。
-6. Output Directory 保持空白。
+3. Framework Preset 使用 `Other`。
+4. Build Command 使用 `STATIC_EXPORT=true npm run build`。
+5. Install Command 使用 `npm ci --include=dev`。
+6. Output Directory 使用 `out`。
 7. 添加环境变量：
 
 ```text

@@ -4,10 +4,11 @@ import { join } from "node:path";
 
 // A successful static export may still contain a Next.js error page with HTTP 200.
 const mirror = process.env.GITHUB_PAGES === "true";
+const exportStatic = mirror || process.env.STATIC_EXPORT === "true";
 const prefix = mirror ? (process.env.NEXT_PUBLIC_BASE_PATH ?? "/Personal-Website") : "";
-const root = mirror ? "out" : ".next/server/app";
-const assets = mirror ? "out" : "public";
-const sitemap = readFileSync(join(root, mirror ? "sitemap.xml" : "sitemap.xml.body"), "utf8");
+const root = exportStatic ? "out" : ".next/server/app";
+const assets = exportStatic ? "out" : "public";
+const sitemap = readFileSync(join(root, exportStatic ? "sitemap.xml" : "sitemap.xml.body"), "utf8");
 const paths = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => {
   const path = decodeURIComponent(new URL(url).pathname);
   assert(path.startsWith(prefix + "/"), `Unexpected sitemap path: ${path}`);
@@ -18,9 +19,11 @@ assert(paths.includes(""), "Missing home page in sitemap");
 const downloads = new Set();
 let readers = 0;
 for (const path of paths) {
-  if (mirror) {
+  if (exportStatic) {
+    const payload = mirror ? join(path, "index.txt") : (path || "index") + ".txt";
+    assert(existsSync(join(root, payload)), `Missing navigation file: ${payload}`);
     const files = readdirSync(join(root, path));
-    for (const name of ["index.txt", "__next._tree.txt", "__next._index.txt"]) {
+    for (const name of ["__next._tree.txt", "__next._index.txt"]) {
       assert(files.includes(name), `Missing navigation file: /${path}/${name}`);
     }
     assert(

@@ -3,7 +3,8 @@ import { join, sep } from "node:path";
 
 // Next 16.5 on Windows emits nested directories for navigation segments.
 // The browser requests the same dotted filenames that Next exports on Linux.
-if (process.env.GITHUB_PAGES === "true" && process.platform === "win32") {
+const exportStatic = process.env.GITHUB_PAGES === "true" || process.env.STATIC_EXPORT === "true";
+if (exportStatic && process.platform === "win32") {
   const root = "out";
   const segments = globSync("**/__next.*/**/*.txt", { cwd: root });
   for (const file of segments) {
