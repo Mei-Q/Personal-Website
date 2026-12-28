@@ -8,6 +8,10 @@ const exportStatic = mirror || process.env.STATIC_EXPORT === "true";
 const prefix = mirror ? (process.env.NEXT_PUBLIC_BASE_PATH ?? "/Personal-Website") : "";
 const root = exportStatic ? "out" : ".next/server/app";
 const assets = exportStatic ? "out" : "public";
+const robots = readFileSync(join(root, exportStatic ? "robots.txt" : "robots.txt.body"), "utf8");
+const sitemapUrl = robots.match(/^Sitemap:\s*(\S+)/im)?.[1];
+assert(sitemapUrl, "Missing sitemap URL in robots.txt");
+assert.equal(new URL(sitemapUrl).pathname, `${prefix}/sitemap.xml`, "Invalid sitemap path in robots.txt");
 const sitemap = readFileSync(join(root, exportStatic ? "sitemap.xml" : "sitemap.xml.body"), "utf8");
 const paths = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => {
   const path = decodeURIComponent(new URL(url).pathname);
