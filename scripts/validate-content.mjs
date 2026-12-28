@@ -8,7 +8,7 @@ const contentRoot = path.join(root, "content");
 const publicRoot = path.join(root, "public");
 const filesRoot = path.join(publicRoot, "files");
 const collections = ["posts", "papers", "projects", "tutorials"];
-const documentFilePattern = /\.(pdf|docx?|pptx?|xlsx?|csv|zip|rar|7z|txt|mdx?|tex|bib)$/i;
+const documentFilePattern = /\.(pdf|docx?|pptx?|xlsx?|csv|zip|rar|7z|txt|mdx?|tex|bib|py|m|c|cpp|h|js|ts|gmt|sh|bash|yaml|yml|toml|png|jpe?g|webp|gif)$/i;
 
 const errors = [];
 const warnings = [];
@@ -75,7 +75,7 @@ function validateBooleanField(filePath, data, field) {
 
 function validateLocalFileReference(filePath, href, fieldName) {
   if (!href.startsWith("/") || href.startsWith("//")) return;
-  const target = path.join(publicRoot, href.replace(/^\//, ""));
+  const target = path.join(publicRoot, decodeURIComponent(href.split(/[?#]/)[0]).replace(/^\//, ""));
   if (!exists(target)) {
     pushIssue(errors, filePath, `${fieldName} points to a missing public file: ${href}`);
   }

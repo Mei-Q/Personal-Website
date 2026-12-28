@@ -6,7 +6,10 @@ const source = "node_modules/pdfjs-dist";
 const target = "public/pdfjs";
 mkdirSync(target, { recursive: true });
 for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs"]) {
-  copyFileSync(join(source, "legacy/build", file), join(target, file));
+  const modulePath = join(source, "legacy/build", file);
+  copyFileSync(modulePath, join(target, file));
+  // Some static servers return text/plain for .mjs. Keep old URLs for cached pages.
+  copyFileSync(modulePath, join(target, file.replace(/\.mjs$/, ".js")));
 }
 for (const name of ["LICENSE", "cmaps", "standard_fonts", "wasm", "iccs"]) {
   cpSync(join(source, name), join(target, name), { recursive: true });

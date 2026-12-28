@@ -7,7 +7,7 @@
 - 首页：个人实验室简介、研究方向、代表论文、精选项目、最新动态和最近内容。
 - 内容系统：`posts`、`papers`、`projects`、`tutorials` 四类内容，统一使用 frontmatter。
 - 文件发布：支持将 PDF、DOCX、PPTX、XLSX、CSV、ZIP、Markdown 源文件等作为独立内容或下载附件。
-- PDF 体验：本地 PDF 附件会在详情页自动生成在线预览。
+- 在资料中心按格式、分类、年份、最近阅读或大小查找文件。详情页支持切换文件、专注阅读、全屏、书签、笔记与阅读位置分享。
 - 学术 CV：提供 `/cv` 页面展示教育经历、研究方向、项目经历、技能和亮点。
 - 文章详情：MDX 渲染、代码高亮、数学公式、目录 TOC、阅读时间、上一篇 / 下一篇、相关文章。
 - 下载卡片：MDX 正文可使用 `DownloadCard` 展示 PDF、DOCX、ZIP 等资料。
@@ -148,7 +148,16 @@ public/files/tutorials/python-env-guide.docx
 /tutorials/python-env-guide
 ```
 
-同名 PDF 和 DOCX 会合并到同一个详情页，并在“下载资料”面板中显示多个下载按钮。PDF 阅读窗口使用本站托管的 PDF.js，支持翻页、跳页、缩放和旋转，也可以打开原文件或下载。横置扫描件可在同名 JSON 中设置 `"pdfRotation": 90`、`180` 或 `270`，只影响预览。
+同一栏目中具有相同 slug 的文件合并到一个详情页。读者可以在文档阅读窗口切换文件，下载面板保留所有原件。单独的附件可放在 `public/files/tutorials/attachments/` 等子目录，通过正文的 `attachments` 指定站内路径，避免它们成为独立条目。`primary: true` 优先展示指定附件，`version` 用于标注版本。课程可用相同的 `series` 和数字 `order` 组织章节。论文可用 `paperTitle` 区分原论文题名与笔记标题，用 `abstract` 提供摘要，导出引用后请核对元数据。
+
+### 阅读格式和速度
+
+- 开发与构建前会自动执行 `scripts/prepare-reader.mjs`，将 PDF 预渲染为首图、分页 WebP、缩略图和文字层。浏览器从 HTML 直接加载首图，后续按可见区域加载。高清原件模式按需加载本站 PDF.js。横置扫描件可在同名 JSON 设置 `"pdfRotation": 90`、`180` 或 `270`。原文件内容保持不变。
+- DOCX 提供简化的纸张与流式预览。复杂公式、分页、页眉页脚和字体请核对原件。DOC、PPT、PPTX、XLS 及压缩包可下载，如需在线阅读请另放同名 PDF。
+- `content` 内的 Markdown / MDX 保留站内排版、数学公式和组件。独立 MD 附件转成经过清理的 HTML，单独的 MDX 附件以源码展示。TXT、Python、C/C++、MATLAB、GMT、TeX、BibTeX、YAML 等按文本展示。图片支持缩放和旋转。CSV 和 XLSX 每表最多预览 2000 行、100 列。文本和 Office 文件超过 12 MiB 或转换失败时保留下载。
+- 选中阅读窗口后，可用 F 全屏、Esc 退出、B 打开笔记、/ 查找、? 查看快捷键。浏览器限制原生全屏时会铺满页面。阅读进度、书签、笔记和按需识别的中英文文字保存在本浏览器。主站、镜像站和不同设备各自独立。资料中心清除阅读进度时保留书签和笔记。手写、公式识别误差可能较大。
+- `public/reader-assets/` 和 `.reader-cache/` 为自动生成目录，无需提交。首次构建耗时较长，后续按文件指纹复用。修改资料后请重新启动开发服务或重新构建。主站设置 `STATIC_EXPORT=true`，镜像设置 `GITHUB_PAGES=true` 和 `NEXT_PUBLIC_BASE_PATH=/Personal-Website`。两种构建均执行 `validate:build`。
+
 
 如果要补充标题、摘要、标签和分类，可以添加同名 JSON 元数据文件：
 
@@ -169,7 +178,7 @@ public/files/tutorials/python-env-guide.json
 }
 ```
 
-PDF / DOCX 会在构建时自动提取正文进入搜索索引。为了避免 Vercel 构建超时，默认只自动解析 1MB 以内的 PDF / DOCX，并把提取文本裁剪到约 120000 个字符；少数扫描版 PDF、复杂编码 PDF、大文件或旧版 `.doc` 无法稳定解析时，可以添加同名 `.txt` 文件补充关键词：
+全站搜索优先定位到 PDF 的可提取文本页和文章章节。独立于预览索引，原有正文提取器默认处理 1 MB 以内的 PDF / DOCX，最多提取约 120000 个字符。扫描件可以另附同名 `.txt` 补充关键词。此类命中只跳转到文章，不推断页码。
 
 ```text
 public/files/tutorials/python-env-guide.pdf

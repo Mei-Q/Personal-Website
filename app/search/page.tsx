@@ -20,7 +20,7 @@ export default function SearchPage() {
         as="h1"
         eyebrow="Search"
         title="全站搜索"
-        description="基于 Fuse.js 的本地搜索，不需要数据库或后端服务。"
+        description="搜索文章、章节和文档正文，点击匹配结果可直达相应章节或 PDF 页面。"
       />
       <SearchClient items={items} />
     </Container>

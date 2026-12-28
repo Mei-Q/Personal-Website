@@ -10,6 +10,7 @@ export default defineConfig([
     "out/**",
     "next-env.d.ts",
     "public/pdfjs/**",
+    "public/reader-assets/**",
     ".npm-cache/**",
     "gitdata-test/**"
   ])

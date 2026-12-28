@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import {FastLink as Link} from "@/components/reader/fast-link";
 import { Container } from "@/components/layout/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { getArchiveGroups } from "@/lib/content";

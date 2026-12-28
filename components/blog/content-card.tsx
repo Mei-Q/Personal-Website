@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import {FastLink as Link} from "@/components/reader/fast-link";
 import { ArrowUpRight, CalendarDays, Clock3, Download } from "lucide-react";
 import type { ContentItem } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";

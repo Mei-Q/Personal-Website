@@ -44,6 +44,7 @@ export const siteConfig = {
     { label: "论文", href: "/papers" },
     { label: "项目", href: "/projects" },
     { label: "教程", href: "/tutorials" },
+    { label: "资料", href: "/resources" },
     { label: "归档", href: "/archive" },
     { label: "搜索", href: "/search" },
     { label: "CV", href: "/cv" },

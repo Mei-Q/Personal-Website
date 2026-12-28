@@ -1,15 +1,33 @@
-import { CalendarDays, Clock3, Download, ExternalLink, FileText, Github, RefreshCw } from "lucide-react";
+import {
+  CalendarDays,
+  Clock3,
+  Download,
+  ExternalLink,
+  FileText,
+  Github,
+  RefreshCw
+} from "lucide-react";
 import type { ContentItem } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { BackToTop } from "@/components/blog/back-to-top";
 import { CodeCopyEnhancer } from "@/components/blog/code-copy-enhancer";
 import { PrevNext } from "@/components/blog/prev-next";
 import { ProgressBar } from "@/components/blog/progress-bar";
-import { PdfReader } from "@/components/blog/pdf-reader";
+import { DocumentReader } from "@/components/reader/document-reader";
+import { Citations } from "@/components/reader/tools";
+import { getReaderFiles } from "@/lib/reader";
+import { getCollection } from "@/lib/content";
+import { getCollectionHref } from "@/lib/utils";
+import { Series } from "@/components/reader/series";
 import { RelatedContent } from "@/components/blog/related-content";
 import { TableOfContents } from "@/components/blog/table-of-contents";
 import { MdxRenderer } from "@/components/mdx/mdx-renderer";
-import { formatDate, languageLabel, typeLabel, withBasePath } from "@/lib/utils";
+import {
+  formatDate,
+  languageLabel,
+  typeLabel,
+  withBasePath
+} from "@/lib/utils";
 
 type ContentDetailProps = {
   item: ContentItem;
@@ -32,7 +50,9 @@ function MetadataPanel({ item }: { item: ContentItem }) {
           {item.venue || item.year ? (
             <div>
               <dt className="text-[rgb(var(--muted-foreground))]">发表信息</dt>
-              <dd className="mt-1">{[item.venue, item.year].filter(Boolean).join(" · ")}</dd>
+              <dd className="mt-1">
+                {[item.venue, item.year].filter(Boolean).join(" · ")}
+              </dd>
             </div>
           ) : null}
           {item.doi ? (
@@ -56,6 +76,17 @@ function MetadataPanel({ item }: { item: ContentItem }) {
             </div>
           ) : null}
         </dl>
+        {item.abstract && <p className="mt-3 text-sm">{item.abstract}</p>}
+        {item.authors?.length ? (
+          <Citations
+            title={item.paperTitle ?? item.title}
+            authors={item.authors}
+            year={item.year}
+            doi={item.doi}
+            arxiv={item.arxiv}
+            venue={item.venue}
+          />
+        ) : null}
       </div>
     );
   }
@@ -109,53 +140,6 @@ function MetadataPanel({ item }: { item: ContentItem }) {
   return null;
 }
 
-function getPreviewablePdf(item: ContentItem) {
-  return item.attachments.find((attachment) => {
-    const isLocal = attachment.href.startsWith("/") && !attachment.href.startsWith("//");
-    const type = attachment.type?.toLowerCase();
-    return isLocal && (type === "pdf" || attachment.href.split(/[?#]/)[0]?.toLowerCase().endsWith(".pdf"));
-  });
-}
-
-function PdfPreview({ item, primary = false }: { item: ContentItem; primary?: boolean }) {
-  const pdf = getPreviewablePdf(item);
-  if (!pdf) return null;
-
-  const href = withBasePath(pdf.href);
-
-  return (
-    <section
-      className={`not-prose rounded-lg border border-[rgb(var(--border))] bg-[rgb(var(--panel))] p-3 sm:p-4 ${
-        primary ? "" : "mt-8"
-      }`}
-    >
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-sm font-semibold">PDF 阅读窗口</h2>
-          <p className="mt-1 text-xs text-[rgb(var(--muted-foreground))]">
-            输入页码后按回车跳转，点击缩放比例可恢复页面宽度。
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
-            <ExternalLink className="h-4 w-4" />
-            打开原文件
-          </a>
-          <a
-            href={href}
-            download
-            className="inline-flex items-center justify-center gap-2 rounded-md border border-[rgb(var(--border))] px-3 py-2 text-sm font-medium hover:border-lab-teal"
-          >
-            <Download className="h-4 w-4" />
-            下载 PDF
-          </a>
-        </div>
-      </div>
-      <PdfReader key={href} href={href} rotation={pdf.rotation ?? 0} />
-    </section>
-  );
-}
-
 function FileOnlyNotice({ item }: { item: ContentItem }) {
   return (
     <div className="rounded-lg border border-[rgb(var(--border))] bg-[rgb(var(--panel))] p-6 text-sm leading-7 text-[rgb(var(--muted-foreground))]">
@@ -174,7 +158,9 @@ function DownloadPanel({ item }: { item: ContentItem }) {
       <div className="mt-4 space-y-3">
         {item.attachments.map((attachment) => {
           const isExternal = attachment.href.startsWith("http");
-          const href = isExternal ? attachment.href : withBasePath(attachment.href);
+          const href = isExternal
+            ? attachment.href
+            : withBasePath(attachment.href);
 
           return (
             <a
@@ -197,7 +183,9 @@ function DownloadPanel({ item }: { item: ContentItem }) {
                 </span>
                 {attachment.type || attachment.size ? (
                   <span className="mt-1 block text-xs text-[rgb(var(--muted-foreground))]">
-                    {[attachment.type, attachment.size].filter(Boolean).join(" · ")}
+                    {[attachment.type, attachment.size]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 ) : null}
                 {attachment.description ? (
@@ -216,7 +204,25 @@ function DownloadPanel({ item }: { item: ContentItem }) {
 
 export function ContentDetail({ item, previous, next }: ContentDetailProps) {
   const hasBody = Boolean(item.body.trim());
-  const hasPdf = Boolean(getPreviewablePdf(item));
+  const files = getReaderFiles(item).filter(
+    (f) => f.preview || (f.type === "PDF" && f.href.startsWith("/files/"))
+  );
+  const integrated = files.some((file) => file.article);
+  const chapters = item.series
+    ? getCollection(item.collection)
+        .filter((entry) => entry.series === item.series)
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        .map((entry) => ({
+          title: entry.title,
+          href: getCollectionHref(entry.collection, entry.slug),
+          current: entry.slug === item.slug
+        }))
+    : [];
+  const body = hasBody ? (
+    <div className="prose prose-neutral max-w-none dark:prose-invert sm:prose-lg prose-headings:scroll-mt-24 prose-headings:tracking-normal prose-p:leading-8 prose-a:no-underline prose-pre:text-sm hover:prose-a:underline">
+      <MdxRenderer source={item.body} />
+    </div>
+  ) : null;
 
   return (
     <>
@@ -226,9 +232,14 @@ export function ContentDetail({ item, previous, next }: ContentDetailProps) {
           <header className="max-w-3xl">
             <div className="mb-5 flex flex-wrap gap-2">
               <Badge>{typeLabel(item.type)}</Badge>
-              {item.language ? <Badge>{languageLabel(item.language)}</Badge> : null}
+              {item.language ? (
+                <Badge>{languageLabel(item.language)}</Badge>
+              ) : null}
               {item.categories.map((category) => (
-                <Badge key={category} href={`/categories/${encodeURIComponent(category)}`}>
+                <Badge
+                  key={category}
+                  href={`/categories/${encodeURIComponent(category)}`}
+                >
                   {category}
                 </Badge>
               ))}
@@ -274,16 +285,18 @@ export function ContentDetail({ item, previous, next }: ContentDetailProps) {
 
           <div className="mt-8 grid min-w-0 gap-8 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <div className="min-w-0">
-              {hasBody ? (
-                <div className="prose prose-neutral max-w-none dark:prose-invert sm:prose-lg prose-headings:scroll-mt-24 prose-headings:tracking-normal prose-p:leading-8 prose-a:no-underline prose-pre:text-sm hover:prose-a:underline">
-                  <MdxRenderer source={item.body} />
-                </div>
+              {item.series && <Series name={item.series} chapters={chapters} />}
+              {!integrated && body}
+              {files.length > 0 ? (
+                <DocumentReader title={item.title} files={files}>
+                  {integrated ? <MdxRenderer source={item.body} /> : null}
+                </DocumentReader>
+              ) : !hasBody ? (
+                <FileOnlyNotice item={item} />
               ) : null}
-              {hasPdf ? <PdfPreview item={item} primary={!hasBody} /> : null}
-              {!hasBody && !hasPdf ? <FileOnlyNotice item={item} /> : null}
               <PrevNext previous={previous} next={next} />
             </div>
-            <aside className="order-first space-y-5 lg:order-none lg:sticky lg:top-28 lg:self-start">
+            <aside className="space-y-5 lg:order-none lg:sticky lg:top-28 lg:self-start">
               <MetadataPanel item={item} />
               <DownloadPanel item={item} />
               <TableOfContents headings={item.headings} />

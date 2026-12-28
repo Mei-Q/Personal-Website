@@ -5,6 +5,8 @@
   "updated": "2026-04-27",
   "tags": ["MapGis", "地图学与计算机制图", "PDF"],
   "categories": ["软件使用教程"],
+  "series": "地图学与计算机制图实验",
+  "order": 2,
   "draft": false,
   "downloadDescription": "适合离线阅读和打印的 PDF 版本。"
 }

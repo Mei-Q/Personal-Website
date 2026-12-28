@@ -1,3 +1,4 @@
+import { getSegments } from "./reader";
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
@@ -20,7 +21,7 @@ export const collections: Collection[] = ["posts", "papers", "projects", "tutori
 const contentRoot = path.join(process.cwd(), "content");
 const publicRoot = path.join(process.cwd(), "public");
 const fileRoot = path.join(publicRoot, "files");
-const documentFilePattern = /\.(pdf|docx?|pptx?|xlsx?|csv|zip|rar|7z|txt|mdx?|tex|bib)$/i;
+const documentFilePattern = /\.(pdf|docx?|pptx?|xlsx?|csv|zip|rar|7z|txt|mdx?|tex|bib|py|m|c|cpp|h|js|ts|gmt|sh|bash|yaml|yml|toml|png|jpe?g|webp|gif)$/i;
 const documentTextCache = new Map<string, string>();
 const documentMetadataCache = new Map<string, Record<string, unknown>>();
 const collectionCache = new Map<Collection, ContentItem[]>();
@@ -214,9 +215,12 @@ function normalizeAttachments(value: unknown): ContentItem["attachments"] {
 
       const normalizedHref = String(href);
       return {
+        primary: data.primary === true,
+        version: data.version ? String(data.version) : undefined,
+        rotation: [90,180,270].includes(Number(data.rotation)) ? Number(data.rotation) : 0,
         label: String(data.label ?? data.title ?? attachmentLabelFromHref(normalizedHref)),
         href: normalizedHref,
-        type: data.type ? String(data.type) : inferAttachmentType(normalizedHref),
+        type: data.type ? String(data.type).toUpperCase() : inferAttachmentType(normalizedHref),
         size: data.size ? String(data.size) : undefined,
         description: data.description ? String(data.description) : undefined
       };
@@ -310,6 +314,10 @@ function normalizeMarkdownItem(collection: Collection, filePath: string): Conten
     readingTime: stats.text,
     readingMinutes: stats.minutes,
     headings: extractHeadings(body),
+    series: data.series ? String(data.series) : undefined,
+    order: Number(data.order) || 0,
+    paperTitle: data.paperTitle ? String(data.paperTitle) : undefined,
+    abstract: data.abstract ? String(data.abstract) : undefined,
     featured: Boolean(data.featured),
     language: normalizeLanguage(data.language, [data.title, data.description, body].filter(Boolean).join(" ")),
     authors: normalizeStringArray(data.authors),
@@ -347,6 +355,8 @@ function normalizeDocumentItem(collection: Collection, filePath: string): Conten
   const body = data.body ? String(data.body).trim() : "";
   const stats = body ? estimateReadingTime(body) : { text: "文件下载", minutes: 1 };
   const primaryAttachment = {
+    version: data.version ? String(data.version) : undefined,
+    primary: data.primary === true,
     rotation: [90, 180, 270].includes(Number(data.pdfRotation)) ? Number(data.pdfRotation) : 0,
     label: String(data.downloadLabel ?? `${title}.${fileType.toLowerCase()}`),
     href,
@@ -373,6 +383,10 @@ function normalizeDocumentItem(collection: Collection, filePath: string): Conten
     readingTime: stats.text,
     readingMinutes: stats.minutes,
     headings: extractHeadings(body),
+    series: data.series ? String(data.series) : undefined,
+    order: Number(data.order) || 0,
+    paperTitle: data.paperTitle ? String(data.paperTitle) : undefined,
+    abstract: data.abstract ? String(data.abstract) : undefined,
     featured: Boolean(data.featured),
     language: normalizeLanguage(data.language, [data.title, data.description, body].filter(Boolean).join(" ")),
     authors: normalizeStringArray(data.authors),
@@ -544,6 +558,7 @@ export function getSearchIndex(): SearchItem[] {
     readingTime: item.readingTime,
     language: item.language,
     href: getCollectionHref(item.collection, item.slug),
+    segments: getSegments(item),
     hasAttachments: item.attachments.length > 0,
     downloadTypes: uniq(item.attachments.map((attachment) => attachment.type).filter(Boolean) as string[])
   }));
@@ -568,6 +583,7 @@ export function getAllStaticPaths() {
     "/projects",
     "/tutorials",
     "/archive",
+    "/resources",
     "/tags",
     "/categories",
     "/search",
@@ -584,5 +600,3 @@ export function getAllStaticPaths() {
 
   return [...staticEntries, ...contentEntries];
 }
-
-

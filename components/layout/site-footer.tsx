@@ -18,6 +18,7 @@ export function SiteFooter() {
         <div className="grid grid-cols-2 gap-3 text-sm">
           {siteConfig.nav.slice(1).map((item) => (
             <Link
+              prefetch={false}
               key={item.href}
               href={item.href}
               className="text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]"

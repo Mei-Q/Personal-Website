@@ -8,6 +8,8 @@ export type Heading = {
 
 export type Attachment = {
   rotation?: number;
+  primary?: boolean;
+  version?: string;
   label: string;
   href: string;
   type?: string;
@@ -45,6 +47,10 @@ export type ContentItem = {
   github?: string;
   demo?: string;
   attachments: Attachment[];
+  series?: string;
+  order?: number;
+  paperTitle?: string;
+  abstract?: string;
 };
 
 export type SearchItem = Pick<
@@ -65,6 +71,7 @@ export type SearchItem = Pick<
   href: string;
   hasAttachments: boolean;
   downloadTypes: string[];
+  segments: { text: string; file?: string; page?: number; section?: string }[];
 };
 
 export type ArchiveGroup = {
@@ -75,3 +82,16 @@ export type ArchiveGroup = {
   }[];
 };
 
+
+export type Preview = {
+  id: string;
+  bytes: number;
+  kind: "pdf" | "document" | "image" | "table" | "code";
+  pages?: [number, number][];
+  outline?: {title: string; page: number; depth: number}[];
+};
+export type ReaderFile = Attachment & { key: string; preview?: Preview; article?: boolean };
+export type Layer = {
+  runs: [string,number,number,number,number,number][];
+  links: {target: string | number; x:number;y:number;w:number;h:number}[];
+};

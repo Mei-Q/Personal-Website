@@ -1,4 +1,4 @@
-import Link from "next/link";
+import {FastLink as Link} from "@/components/reader/fast-link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { ContentItem } from "@/lib/types";
 import { getCollectionHref } from "@/lib/utils";
