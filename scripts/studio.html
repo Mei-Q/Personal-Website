@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Sweet Lemon · 本地工作台</title>
+  <style>
+    body {
+      font: 15px/1.65 system-ui;
+      background: #f7f8f6;
+      color: #172526;
+      margin: auto;
+      max-width: 1280px;
+      padding: 3vw;
+    }
+    input,
+    textarea,
+    select,
+    button,
+    article {
+      font: inherit;
+      padding: 10px;
+      border: 1px solid #ccd7d3;
+      border-radius: 8px;
+      background: white;
+      box-sizing: border-box;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+      color: #075e58;
+    }
+    button:hover,
+    #save {
+      background: #0f766e;
+      color: white;
+    }
+    nav,
+    section {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 12px 0;
+    }
+    article,
+    textarea {
+      flex: 1;
+      min-width: min(370px, 100%);
+      height: 55vh;
+      overflow: auto;
+      overflow-wrap: anywhere;
+    }
+    textarea {
+      font:
+        14px/1.7 Consolas,
+        monospace;
+      resize: vertical;
+    }
+    output {
+      white-space: pre-wrap;
+      color: #076760;
+    }
+    pre {
+      white-space: pre-wrap;
+    }
+    #pick {
+      flex: 1;
+      min-width: 160px;
+    }
+    #drop {
+      border: 2px dashed #94b9b0;
+      padding: 12px;
+      border-radius: 8px;
+    }
+    small {
+      color: #53675e;
+    }
+  </style>
+  <h1>Sweet Lemon · 本地工作台</h1>
+  <p>
+    编辑文章、附件信息与首页资料。修改只写入本地，公开文件目录仅可存放计划公开的资料。
+  </p>
+  <nav>
+    <select id="pick" aria-label="文稿"></select
+    ><button id="load">打开</button><button id="check">检查内容</button>
+  </nav>
+  <nav>
+    <select id="group">
+      <option value="posts">文章</option>
+      <option value="papers">论文</option>
+      <option value="projects">项目</option>
+      <option value="tutorials">教程</option></select
+    ><input id="slug" placeholder="新文稿文件名（不含扩展名）" /><button
+      id="create"
+    >
+      新建 Markdown
+    </button>
+  </nav>
+  <div id="drop">
+    拖入单个附件或选择文件，保存到选定栏目并创建同名元数据。
+    <input type="file" id="upload" />
+  </div>
+  <nav>
+    <strong id="name"></strong><button id="save">保存到本地</button
+    ><output id="status"></output>
+  </nav>
+  <section>
+    <textarea id="editor" aria-label="源文稿" spellcheck="false"></textarea>
+    <article id="preview"></article>
+  </section>
+  <small
+    >右侧为基础 Markdown 预览。MDX 组件、数学公式和附件请通过 npm run dev
+    核对。使用 tags、categories、series、order 管理标签、分类和章节。编辑
+    profile.json 修改首页介绍。修改已有文件会保存本地备份。</small
+  >
+  <details>
+    <summary>发布管理</summary>
+    在终端用 git add 指定文件，再运行 npm run
+    release。工具会检查暂存范围和构建结果，先确认提交，再确认推送与双站部署。此页面不直接访问远程仓库。
+  </details>
+  <script nonce="__TOKEN__">
+    const el = (id) => document.getElementById(id),
+      statusBox = el("status"),
+      ed = el("editor");
+    let file = "",
+      version = "",
+      original = "",
+      timer;
+    async function api(op, extra = {}) {
+      const res = await fetch("/api", {
+        method: "POST",
+        headers: {
+          "X-Studio": "__TOKEN__",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ file, version, op, ...extra })
+      });
+      const data = await res.json();
+      if (!res.ok) throw Error(data);
+      return data;
+    }
+    function err(e) {
+      statusBox.textContent = e.message;
+    }
+    async function refresh() {
+      const files = await api("list");
+      el("pick").replaceChildren(...files.map((v) => new Option(v, v)));
+      if (file) el("pick").value = file;
+    }
+    function clean() {
+      return ed.value === original || confirm("放弃尚未保存的编辑？");
+    }
+    function edit(path, raw, hash) {
+      file = path;
+      version = hash;
+      original = hash ? raw : "";
+      ed.value = raw;
+      el("name").textContent = file;
+      preview();
+    }
+    async function load(path) {
+      if (!clean()) return;
+      const v = await api("load", { file: path });
+      edit(path, v.raw, v.version);
+    }
+    async function preview() {
+      try {
+        const raw = ed.value;
+        const data = await api("preview", { raw });
+        if (raw !== ed.value) return;
+        el("preview").innerHTML = data.html;
+        statusBox.textContent = data.title;
+        if (!data.html)
+          el("preview").textContent = JSON.stringify(JSON.parse(raw), null, 2);
+      } catch (e) {
+        err(e);
+      }
+    }
+    ed.oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(preview, 280);
+    };
+    el("load").onclick = () => load(el("pick").value).catch(err);
+    el("check").onclick = () =>
+      api("check")
+        .then((v) => (statusBox.textContent = v))
+        .catch(err);
+    el("create").onclick = () => {
+      const name = el("slug").value.trim();
+      if (!name || !clean()) return;
+      edit(
+        "content/" + el("group").value + "/" + name + ".md",
+        "---\ntitle: " +
+          JSON.stringify(name) +
+          '\ndescription: ""\ndate: "' +
+          new Date().toISOString().slice(0, 10) +
+          '"\ntags: []\ncategories: []\ndraft: true\n---\n\n## 正文\n',
+        ""
+      );
+    };
+    el("save").onclick = async () => {
+      try {
+        const raw = ed.value,
+          path = file;
+        if (!confirm("确认保存 " + file + " ？")) return;
+        const result = await api("save", { raw });
+        if (path === file) {
+          version = result.version;
+          original = raw;
+          statusBox.textContent = "已保存";
+        }
+        await refresh();
+      } catch (e) {
+        err(e);
+      }
+    };
+    function upload(f) {
+      if (
+        !f ||
+        !clean() ||
+        f.size > 52428800 ||
+        !confirm(
+          "将 " + f.name + " 写入公开资料目录 " + el("group").value + " ？"
+        )
+      )
+        return;
+      const path = "public/files/" + el("group").value + "/" + f.name;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const meta = await api("upload", {
+            file: path,
+            raw: reader.result.split(",")[1]
+          });
+          await refresh();
+          el("pick").value = meta;
+          await load(meta);
+        } catch (e) {
+          err(e);
+        }
+      };
+      reader.readAsDataURL(f);
+    }
+    el("upload").onchange = (e) => upload(e.target.files[0]);
+    el("drop").ondragover = (e) => e.preventDefault();
+    el("drop").ondrop = (e) => {
+      e.preventDefault();
+      upload(e.dataTransfer.files[0]);
+    };
+    window.onbeforeunload = (e) => {
+      if (ed.value !== original) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    refresh()
+      .then(() => load("profile.json"))
+      .catch(err);
+  </script>
+</html>

@@ -1,4 +1,5 @@
 "use client";
+import { record, collectNotes } from "@/components/study/library";
 import {
   useCallback,
   useEffect,
@@ -46,7 +47,9 @@ export function useReading(
   const initialize = useEffectEvent(() => {
     const params = new URLSearchParams(location.search);
     const stored = readLocal<Position | undefined>(key, undefined);
-    setMarks(readLocal(key + ":marks", []));
+    const all = collectNotes(file);
+    const current = readLocal<Mark[] | null>(key + ":marks", null);
+    setMarks(current ?? [...new Map(all.map((m) => [m.time, m])).values()]);
     if (stored) {
       setZoom(stored.zoom);
       setMode(stored.mode);
@@ -178,7 +181,9 @@ export function useReading(
   }, [target, free]);
   const persist = useEffectEvent(() => {
     if (!ready || resume) return;
-    saveLocal(key, { page, fraction, zoom, mode, angle, time: Date.now() });
+    const p = { page, fraction, zoom, mode, angle, time: Date.now() };
+    saveLocal(key, p);
+    record(file, p);
   });
   useEffect(() => {
     if (!ready) return;
@@ -194,6 +199,7 @@ export function useReading(
     };
   }, [key]);
   function changeMarks(next: Mark[]) {
+    record(file, { page, fraction, zoom, mode, angle, time: Date.now() });
     setMarks(next);
     return saveLocal(key + ":marks", next);
   }

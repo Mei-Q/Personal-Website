@@ -28,8 +28,10 @@ import {
 import type { ReaderFile, Layer } from "@/lib/types";
 import { withBasePath } from "@/lib/utils";
 import { PdfReader } from "@/components/blog/pdf-reader";
-import { asset, readerUrl } from "./storage";
+import { asset, readerUrl, readLocal } from "./storage";
 import { useReading } from "./use-reading";
+import { Actions } from "@/components/study/actions";
+import { Ink, useHighlights, AnnotationPanel } from "./annotations";
 import { PageImage } from "./page-image";
 import { DocumentView } from "./document-view";
 import { Ocr, Share } from "./tools";
@@ -320,22 +322,36 @@ function Session({
         setPanel("查找");
       }
     });
-    if (!total) return () => cancelAnimationFrame(id);
+    return () => cancelAnimationFrame(id);
+  }, [file]);
+  const searching = panel === "查找";
+  useEffect(() => {
+    if (!total || !searching || layers.length) return;
     const ctl = new AbortController();
     fetch(asset(file, "layers.json"), { signal: ctl.signal, priority: "low" })
       .then((res) => {
         if (!res.ok) throw Error();
         return res.json();
       })
-      .then(setLayers)
+      .then((data: Layer[]) => {
+        const checked = readLocal<Record<string, { id: string; text: string }>>(
+          "lab:ocr-reviewed",
+          {}
+        );
+        data.forEach((l, i) => {
+          const c = checked[file.key + "#" + (i + 1)];
+          if (c?.id === file.preview?.id && c?.text)
+            l.runs.push([c.text, 0, 0, 0, 0, 0]);
+        });
+        setLayers(data);
+      })
       .catch(() => {
         if (!ctl.signal.aborted) setLayerError(true);
       });
     return () => {
-      cancelAnimationFrame(id);
       ctl.abort();
     };
-  }, [file, total]);
+  }, [file, total, searching, layers.length]);
   useEffect(() => {
     if (!notice) return;
     const id = setTimeout(() => setNotice(""), 2600);
@@ -468,6 +484,7 @@ function Session({
   }
   function saveMark() {
     const value = {
+      revision: file.preview?.id,
       page,
       fraction: r.fraction,
       note: note.trim(),
@@ -477,13 +494,131 @@ function Session({
     setNote("");
     setNotice(saved ? "已保存在当前浏览器" : "浏览器未允许保存");
   }
+  const [color, setColor] = useState("#facc15"),
+    [tool, setTool] = useState(""),
+    [night, setNight] = useState(false),
+    [crop, setCrop] = useState(false),
+    [hidden, setHidden] = useState(false),
+    [speed, setSpeed] = useState(0);
+  const ink = panel === "笔记" ? tool : "";
+  const [hover, setHover] = useState(0);
+  const prior = useRef(1);
+  const goBack = () => go(prior.current);
+  useEffect(() => {
+    return () => {
+      prior.current = page;
+    };
+  }, [page]);
+  useHighlights(scroll, r.marks, plain && !source);
+  useEffect(() => {
+    if (!speed) return;
+    const timer = setInterval(() => {
+      (free ? window : scroll.current)?.scrollBy({
+        top: speed / 10,
+        behavior: "instant"
+      });
+    }, 100);
+    return () => clearInterval(timer);
+  }, [speed, free, scroll]);
+  function addMark(
+    p: number,
+    style: string,
+    points?: number[][],
+    quote?: string
+  ) {
+    const ok = r.changeMarks([
+      {
+        page: p,
+        time: Date.now(),
+        note,
+        fraction: r.fraction,
+        points,
+        style,
+        quote,
+        color,
+        revision: file.preview?.id
+      },
+      ...r.marks
+    ]);
+    setNotice(ok ? "批注已保存" : "空间不足，请先备份笔记");
+    setNote("");
+  }
+  function highlight(style: string) {
+    const sel = getSelection();
+    if (
+      !sel?.rangeCount ||
+      !sel.toString() ||
+      !scroll.current?.contains(sel.anchorNode)
+    ) {
+      setNotice("请在正文中选择文字");
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    if (!total) addMark(page, style, undefined, sel.toString());
+    else {
+      const layer = sel.anchorNode?.parentElement?.closest(
+        "svg.reader-layer"
+      ) as SVGSVGElement | null;
+      if (!layer || !layer.contains(sel.focusNode)) {
+        setNotice("请在同一页内选择文字");
+        return;
+      }
+      const p = Number(
+        layer.closest<HTMLElement>("[data-sheet]")?.dataset.sheet
+      );
+      const rect = layer.getBoundingClientRect();
+      function project(x: number, y: number) {
+        const a = (x - rect.left) / rect.width,
+          b = (y - rect.top) / rect.height;
+        return (
+          angle === 90
+            ? [b, 1 - a]
+            : angle === 180
+              ? [1 - a, 1 - b]
+              : angle === 270
+                ? [1 - b, a]
+                : [a, b]
+        ).map((v) => 1000 * v);
+      }
+      const lines = Array.from(range.getClientRects())
+        .filter((q) => q.width && q.height)
+        .map((q, i) => ({
+          page: p,
+          fraction: r.fraction,
+          time: Date.now() + i,
+          note: i ? "" : note,
+          quote: i ? "" : sel.toString(),
+          style,
+          color,
+          points: [project(q.left, q.top), project(q.right, q.bottom)].map(
+            (pt, j, arr) =>
+              pt.map((_, k) =>
+                j
+                  ? Math.max(arr[0][k], arr[1][k])
+                  : Math.min(arr[0][k], arr[1][k])
+              )
+          ),
+          revision: file.preview?.id
+        }));
+      if (lines.length) r.changeMarks([...lines, ...r.marks]);
+    }
+    sel.removeAllRanges();
+  }
   const percent = Math.round(total ? (page / total) * 100 : r.fraction * 100);
   const isFallback = pdf && (!total || original);
   const deck = file.preview?.pages ?? [];
   const visiblePage = mode === "spread" ? page - ((page - 1) % 2) : page;
   return (
     <div className="reader-session" onKeyDown={keyDown} tabIndex={0}>
-      <div className="reader-controls">
+      {hidden && expanded && (
+        <button
+          className="absolute right-4 top-2 z-10"
+          onClick={() => setHidden(false)}
+        >
+          显示工具栏
+        </button>
+      )}
+      <div className="reader-controls" hidden={hidden && expanded}>
         <div className="reader-row reader-title">{header}</div>
         {!isFallback && (
           <div className="reader-row reader-actions">
@@ -616,6 +751,53 @@ function Session({
             </div>
             {panel === "设置" && (
               <>
+                <Actions
+                  file={file}
+                  url={
+                    readerUrl("", file.key, total ? page : undefined) +
+                    (!total ? "&pos=" + r.fraction : "")
+                  }
+                />
+                <div className="reader-row">
+                  <select
+                    aria-label="自动滚动"
+                    value={speed}
+                    onChange={(e) => setSpeed(+e.target.value)}
+                  >
+                    {[0, 15, 35, 65].map((v) => (
+                      <option key={v} value={v}>
+                        {v ? v + " px/s" : "停止滚动"}
+                      </option>
+                    ))}
+                  </select>
+                  {pdf && (
+                    <>
+                      <button onClick={() => setNight(!night)}>
+                        {night ? "原色" : "PDF 夜读"}
+                      </button>
+                      <button onClick={() => setCrop(!crop)}>
+                        {crop ? "还原页边" : "缩窄页边"}
+                      </button>
+                      <a href={href} target="_blank" rel="noopener">
+                        打开原件打印
+                      </a>
+                    </>
+                  )}
+                  {expanded && (
+                    <button
+                      onClick={() => {
+                        setPanel("");
+                        setHidden(true);
+                      }}
+                    >
+                      隐藏工具栏
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+            {panel === "设置" && (
+              <>
                 {!!total && (
                   <div className="reader-row">
                     <select
@@ -658,6 +840,7 @@ function Session({
                     >
                       <option value="">跟随主题</option>
                       <option value="sepia">暖纸</option>
+                      <option value="green">护眼绿</option>
                       <option value="night">夜读</option>
                     </select>
                     <select
@@ -705,6 +888,18 @@ function Session({
                   onChange={(e) => setNote(e.target.value)}
                 />
                 <button onClick={saveMark}>保存当前位置</button>
+                <AnnotationPanel
+                  file={file}
+                  marks={r.marks}
+                  mode={ink}
+                  setMode={setTool}
+                  color={color}
+                  setColor={setColor}
+                  highlight={highlight}
+                />
+                {r.marks.some(
+                  (m) => m.revision && m.revision !== file.preview?.id
+                ) && <p>资料已更新，请核对旧版批注位置。</p>}
                 {r.marks.map((m, i) => (
                   <div className="reader-row" key={m.time}>
                     <button
@@ -716,7 +911,7 @@ function Session({
                       {total
                         ? "第 " + m.page + " 页"
                         : Math.round(m.fraction * 100) + "%"}{" "}
-                      · {m.note || "书签"}
+                      · {m.note || m.quote || m.style || "书签"}
                     </button>
                     <button
                       onClick={() => {
@@ -856,7 +1051,17 @@ function Session({
         )}
         <div
           ref={scroll}
-          className={"reader-scroll " + (plain ? "reader-text " : "") + tone}
+          onDoubleClick={() => {
+            if (total && !ink && !getSelection()?.toString())
+              scale(zoom === 100 ? 150 : 100);
+          }}
+          className={
+            "reader-scroll " +
+            (night ? "night-pdf " : "") +
+            (crop ? "crop-pdf " : "") +
+            (plain ? "reader-text " : "") +
+            tone
+          }
           onTouchStart={(e) => {
             const a = e.touches[0],
               b = e.touches[1];
@@ -929,10 +1134,28 @@ function Session({
                     key={i}
                     file={file}
                     page={i + 1}
+                    overlay={
+                      ink ||
+                      r.marks.some((m) => m.page === i + 1 && m.points) ? (
+                        <Ink
+                          marks={r.marks.filter((m) => m.page === i + 1)}
+                          mode={ink}
+                          color={color}
+                          add={(pts) => addMark(i + 1, tool, pts)}
+                        />
+                      ) : null
+                    }
                     current={page === i + 1}
                     angle={angle}
                     zoom={zoom}
-                    layer={layers[i]}
+                    layer={
+                      layers[i]
+                        ? {
+                            ...layers[i],
+                            runs: layers[i].runs.filter((v) => v[3] > 0)
+                          }
+                        : undefined
+                    }
                     query={search}
                     go={go}
                     fit={fit}
@@ -957,6 +1180,40 @@ function Session({
           )}
         </div>
       </div>
+      {total > 0 && !isFallback && !(hidden && expanded) && (
+        <div className="reader-row relative px-3">
+          <button onClick={goBack}>返回前页</button>
+          <input
+            type="range"
+            aria-label="阅读进度"
+            className="min-w-0 flex-1 accent-teal-700"
+            min={1}
+            max={total}
+            value={hover || page}
+            onChange={(e) => {
+              setHover(+e.target.value);
+              go(+e.target.value);
+            }}
+            onPointerUp={() => setHover(0)}
+            onKeyUp={() => setHover(0)}
+            onBlur={() => setHover(0)}
+          />
+          {hover > 0 && (
+            <span
+              className="absolute bottom-full left-1/2 z-10 w-24 bg-white p-1 text-center text-black"
+              style={{
+                backgroundImage:
+                  "url(" + asset(file, "t" + hover + ".webp") + ")",
+                backgroundSize: "contain",
+                backgroundRepeat: "no-repeat",
+                paddingTop: 132
+              }}
+            >
+              {hover}
+            </span>
+          )}
+        </div>
+      )}
       <div className="reader-row reader-foot">
         <span>
           {label} · {file.size} {file.version} {isFallback ? "" : percent + "%"}

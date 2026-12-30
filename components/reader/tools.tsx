@@ -43,6 +43,7 @@ export function Ocr({
 }) {
   const key = storageKey(file) + ":ocr:" + page;
   const [text, setText] = useState(() => readLocal(key, ""));
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const job = useRef<AbortController | null>(null);
@@ -60,6 +61,7 @@ export function Ocr({
         setBusy,
         ctl.signal
       );
+      setSaved(false);
       setText(value);
       if (value) saveLocal(key, value);
       else setError("未识别出文字，可旋转页面后重试。");
@@ -82,7 +84,38 @@ export function Ocr({
       </div>
       {error && <p role="alert">{error}</p>}
       {text && (
-        <textarea aria-label="OCR 识别结果" rows={5} readOnly value={text} />
+        <>
+          <textarea
+            aria-label="OCR 识别结果"
+            rows={5}
+            onChange={(e) => {
+              setText(e.target.value);
+              setSaved(false);
+            }}
+            value={text}
+          />
+          <button
+            onClick={() => {
+              const key = "lab:ocr-reviewed";
+              const reviews = readLocal<
+                Record<
+                  string,
+                  { key: string; page: number; text: string; id?: string }
+                >
+              >(key, {});
+              reviews[file.key + "#" + page] = {
+                key: file.key,
+                page,
+                text,
+                id: file.preview?.id
+              };
+              if (saveLocal(key, reviews)) setSaved(true);
+              else setError("本机存储空间不足");
+            }}
+          >
+            {saved ? "已加入本机搜索" : "已校对，加入本机搜索"}
+          </button>
+        </>
       )}
     </div>
   );

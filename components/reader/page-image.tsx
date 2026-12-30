@@ -10,6 +10,7 @@ type Props = {
   angle: number;
   zoom: number;
   layer?: Layer;
+  overlay?: React.ReactNode;
   current: boolean;
   query: string;
   go: (n: number) => void;
@@ -24,7 +25,8 @@ export const PageImage = memo(function PageImage({
   page,
   angle,
   zoom,
-  layer,
+  layer: provided,
+  overlay,
   current,
   query,
   go,
@@ -47,6 +49,20 @@ export const PageImage = memo(function PageImage({
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, [thumb]);
+  const [local, setLocal] = useState<Layer>();
+  useEffect(() => {
+    if (!active || provided || local || thumb) return;
+    const ctrl = new AbortController();
+    fetch(asset(file, "layer-" + page + ".json"), {
+      signal: ctrl.signal,
+      priority: "low"
+    })
+      .then((res) => (res.ok ? res.json() : undefined))
+      .then(setLocal)
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [active, provided, local, file, page, thumb]);
+  const layer = provided ?? local;
   const first = page === 1 && zoom <= 100 && !thumb;
   const url = asset(
     file,
@@ -96,20 +112,28 @@ export const PageImage = memo(function PageImage({
           style={{
             width: (flip ? w / h : 1) * 100 + "%",
             height: (flip ? h / w : 1) * 100 + "%",
+            ...{ "--paper-angle": angle + "deg" },
             transform: "translate(-50%,-50%) rotate(" + angle + "deg)"
           }}
         >
-          {/* Native src is an already compressed build artifact, also used offline. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={url}
-            alt={thumb ? "" : "PDF 第 " + page + " 页"}
-            loading={thumb ? "lazy" : "eager"}
-            fetchPriority={current && !thumb ? "high" : "auto"}
-            onError={() => setFailed(true)}
-            onLoad={() => setFailed(false)}
-            draggable={false}
-          />
+          <picture>
+            {!thumb && zoom <= 100 && (
+              <source
+                media="(max-width: 600px)"
+                srcSet={asset(file, "mobile-" + page + ".webp")}
+              />
+            )}
+            {/* Native src is an already compressed build artifact, also used offline. */}
+            <img
+              src={url}
+              alt={thumb ? "" : "PDF 第 " + page + " 页"}
+              loading={thumb ? "lazy" : "eager"}
+              fetchPriority={current && !thumb ? "high" : "auto"}
+              onError={() => setFailed(true)}
+              onLoad={() => setFailed(false)}
+              draggable={false}
+            />
+          </picture>
           {layer && !thumb && (
             <svg
               className="reader-layer"
@@ -166,6 +190,7 @@ export const PageImage = memo(function PageImage({
               ))}
             </svg>
           )}
+          {overlay}
         </div>
       )}
       {failed && !thumb && (
@@ -174,6 +199,7 @@ export const PageImage = memo(function PageImage({
           onClick={() => {
             setFailed(false);
             const el = ref.current?.querySelector("img");
+            el?.parentElement?.querySelector("source")?.remove();
             if (el) el.src = url + "?retry=" + Date.now();
           }}
         >

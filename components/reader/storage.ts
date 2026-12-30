@@ -10,6 +10,11 @@ export type Position = {
   time: number;
 };
 export type Mark = {
+  quote?: string;
+  style?: string;
+  color?: string;
+  points?: number[][];
+  revision?: string;
   page: number;
   fraction: number;
   note: string;

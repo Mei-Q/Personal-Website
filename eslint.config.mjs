@@ -7,7 +7,7 @@ export default defineConfig([
   ...nextTypeScript,
   globalIgnores([
     ".next/**",
-    "out/**",
+    "out/**","test-results/**","playwright-report/**",".studio-backups/**",
     "next-env.d.ts",
     "public/pdfjs/**",
     "public/reader-assets/**",

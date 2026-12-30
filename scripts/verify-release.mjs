@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+const expected = process.argv[2] || process.env.GITHUB_SHA;
+const sites = [
+  "https://personal-website-sweetlemon.vercel.app",
+  "https://mei-q.github.io/Personal-Website"
+];
+async function read(url) {
+  const response = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000)
+  });
+  assert(response.ok, url + " " + response.status);
+  return response;
+}
+async function check(site) {
+  const end = site === sites[1] ? "/" : "";
+  const release = await (
+    await read(site + "/reader-assets/release.json?ts=" + Date.now())
+  ).json();
+  assert(release.revision, "Missing build identity on " + site);
+  if (expected)
+    assert.equal(release.revision, expected, site + " still updating");
+  const index = await (await read(site + "/index-data.json")).json();
+  assert(index.length > 0);
+  const sample = index.find((i) => i.downloadTypes.includes("PDF"));
+  if (sample) {
+    const html = await (await read(site + sample.href + end)).text();
+    const src = html.match(/<img[^>]*src="([^"]*\/first.webp)"/)?.[1];
+    assert(
+      src &&
+        src.startsWith(
+          new URL(site).pathname.replace(/\/$/, "") + "/reader-assets/"
+        ),
+      "Missing first page on " + site
+    );
+    const image = await read(new URL(src, site));
+    assert((await image.arrayBuffer()).byteLength > 0);
+  }
+  console.log(site, release.revision, index.length + " items");
+  return release.revision;
+}
+for (let attempt = 1; ; attempt++) {
+  try {
+    const [main, mirror] = await Promise.all(sites.map(check));
+    assert.equal(main, mirror);
+    break;
+  } catch (error) {
+    if (attempt >= (expected ? 12 : 1)) throw error;
+    console.log(error.message);
+    await new Promise((resolve) => setTimeout(resolve, 20000));
+  }
+}

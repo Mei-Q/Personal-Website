@@ -21,7 +21,7 @@ export function createMetadata({
   keywords = []
 }: MetadataOptions = {}): Metadata {
   const resolvedTitle = title ? `${title} | ${siteConfig.shortName}` : siteConfig.name;
-  const url = absoluteUrl(siteConfig.url, path);
+  const url = absoluteUrl(process.env.NEXT_PUBLIC_CANONICAL_URL ?? (process.env.NEXT_PUBLIC_BASE_PATH? "https://personal-website-sweetlemon.vercel.app":siteConfig.url), path);
   const imageUrl = absoluteUrl(siteConfig.url, image);
 
   return {

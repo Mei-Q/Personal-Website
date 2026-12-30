@@ -23,6 +23,25 @@ type Entry = {
 const field =
   "max-w-full rounded-md border border-[rgb(var(--border))] bg-[rgb(var(--panel))] px-3 py-2 text-sm";
 export function Resources({ items }: { items: Entry[] }) {
+  const [picked, pick] = useState<string[]>([]);
+  const [zipMsg, notice] = useState("");
+  async function zip() {
+    try {
+      notice("正在打包…");
+      const { default: Zip } = await import("jszip");
+      const zip = new Zip();
+      for (const { file } of items.filter((i) => picked.includes(i.file.key))) {
+        const r = await fetch(withBasePath(file.href));
+        if (!r.ok) throw Error(file.label);
+        zip.file(file.key.slice(7), await r.arrayBuffer());
+      }
+      const { download } = await import("@/components/study/library");
+      download("资料.zip", await zip.generateAsync({ type: "blob" }));
+      notice("打包完成");
+    } catch {
+      notice("打包失败，请检查网络或减少选择的资料");
+    }
+  }
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState("");
   const [category, setCategory] = useState("");
@@ -48,13 +67,25 @@ export function Resources({ items }: { items: Entry[] }) {
       window.removeEventListener("pageshow", refresh);
     };
   }, [items]);
-  function clear() {
+  async function clear() {
     if (
       !confirm("清除本浏览器中这些资料的阅读进度和缩放设置？书签及笔记将保留。")
     )
       return;
     try {
       for (const { file } of items) localStorage.removeItem(storageKey(file));
+      const { entries } = await import("@/components/study/library");
+      const shelf = entries();
+      for (const { file } of items) {
+        const v = shelf[file.key];
+        if (v) {
+          v.time = 0;
+          v.page = 1;
+          v.percent = 0;
+          v.url = readerUrl(v.path, file.key);
+        }
+      }
+      localStorage.setItem("lab:shelf", JSON.stringify(shelf));
       setRecent({});
       setSort("更新日期");
     } catch {
@@ -149,8 +180,26 @@ export function Resources({ items }: { items: Entry[] }) {
           {grid ? <List size={17} /> : <LayoutGrid size={17} />}
         </button>
       </div>
-      <div className="my-5 flex justify-between text-sm text-[rgb(var(--muted-foreground))]">
+      <div className="my-5 flex flex-wrap gap-2 justify-between text-sm text-[rgb(var(--muted-foreground))]">
         <span role="status">{results.length} 份资料</span>
+        <button
+          className="text-lab-teal"
+          disabled={!picked.length || zipMsg === "正在打包…"}
+          onClick={zip}
+        >
+          打包下载 ({picked.length})
+        </button>
+        {picked.length > 0 && (
+          <button
+            onClick={() => {
+              pick([]);
+              notice("");
+            }}
+          >
+            取消选择
+          </button>
+        )}
+        <span role="status">{zipMsg}</span>
         {Object.values(recent).some(Boolean) && (
           <button onClick={clear}>清除本地阅读记录</button>
         )}
@@ -230,6 +279,21 @@ export function Resources({ items }: { items: Entry[] }) {
                         : "阅读"}
                     </FastLink>
                   )}
+                  <label>
+                    <input
+                      type="checkbox"
+                      aria-label={"选择" + file.label}
+                      checked={picked.includes(file.key)}
+                      onChange={(e) =>
+                        pick(
+                          e.target.checked
+                            ? [...picked, file.key]
+                            : picked.filter((k) => k !== file.key)
+                        )
+                      }
+                    />{" "}
+                    选择
+                  </label>
                   <FastLink href={path}>来源</FastLink>
                   <a
                     className="inline-flex gap-1"
@@ -240,6 +304,13 @@ export function Resources({ items }: { items: Entry[] }) {
                     下载
                   </a>
                 </div>
+                {file.preview?.checksum && (
+                  <details>
+                    <summary>校验与说明</summary>
+                    <p className="break-all">SHA-256 {file.preview.checksum}</p>
+                    <p>{file.description} 转载前请核对原资料的使用许可。</p>
+                  </details>
+                )}
               </div>
             </article>
           );

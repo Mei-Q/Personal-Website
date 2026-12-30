@@ -389,3 +389,27 @@ git push origin main
 - `fuse.js`：本地搜索。
 - `next-themes`：深色 / 浅色模式。
 - `lucide-react`：图标。
+
+## 科研工具、阅读与维护
+
+### 浏览与离线
+
+- 使用 Ctrl / ⌘ + K 打开快捷搜索。支持汉字、标题和标签拼音、拼音首字母、`type:pdf` 和 `tag:GIS`。搜索记录只在本机保存。全站索引在搜索时加载。扫描件的 OCR 结果可以手动校对后加入当前浏览器的搜索。
+- 在文档「阅读设置」里收藏、离线保存当前预览或切换站点并携带进度。离线保存要求 HTTPS 或 localhost 生产构建。首次需联网，保存完成后可从首页继续阅读。高清原件、OCR 模型、外链、未保存的附件和按需导出组件仍可能需要网络。浏览器支持时可从菜单安装到桌面。
+- 在「书签与笔记」面板选取文字、设定颜色或在 PDF 上框选和手写。框选和笔不再使用时，点击同一工具即可退出。导出批注 PDF 会合成图像副本，不包含原 PDF 的可搜索文字层，文字笔记另存 Markdown。较大的文件需要更多内存。文本批注按摘录查找，重复内容可能匹配到第一处。替换同一路径的文档后请核对页码和区域。重命名文件前请先备份。
+- `/study` 书房可导出与合并 JSON 阅读备份。主站和镜像的存储独立。离线文件、搜索历史和校对结果不随备份迁移。请只导入可信备份。在文献库可本地解析 BibTeX 和导出 RIS。只有点击 DOI 查询才把该 DOI 发送给 Crossref。站点响应检测由访客手动发起，仅反映该次请求耗时。
+- `/topics` 按主题浏览。`/resources` 可按需批量打包 ZIP，SHA-256 对应构建时的原文件字节。`/cv` 支持打印和英文 Markdown 简历。
+
+### 地学与三维
+
+`/tools` 计算 WGS 84 经纬度与 UTM，绘制右手法则走向下的下半球等角投影。坐标输入需使用正确带号、半球与基准。视倾角用剖面方位角与走向的夹角计算。仅用于教学和初步检查，正式作业请按项目要求复核。[PROJ 参考算例](https://proj.org/en/stable/apps/gie.html)和[亚利桑那州立大学剖面讲义](https://www.public.asu.edu/~arrows/FIELDI/FieldGeologyICrossSectionsHelp.pdf)用于核验计算。矿物及年代速查可对照 [USGS](https://pubs.usgs.gov/gip/gemstones/mineral.html) 与 [ICS](https://stratigraphy.org/chart)。
+
+`/models` 需要 WebGL 2，默认地层为合成示意。支持 OBJ 几何、内嵌资源的 GLB / glTF、XYZ 点表。CSV 或 XLSX 首表请用 `X,Y,Z` 或 `孔号,X,Y,Z` 四列，同一孔按输入顺序连线。X 为东，Y 为北，Z 为高程。避免混用基准和单位。输入上限 50 MiB、20 万行、500 个孔组。视图归一化，剖切只改变显示，不生成实体断面数据。
+
+### 本地写作与发布
+
+1. 使用 Node.js 24 和 `npm ci`。运行 `npm run studio`，打开 [本地工作台](http://127.0.0.1:4390/)。仅监听本机回环地址，编辑器不随静态网站上线。Ctrl+C 关闭。
+2. 从列表打开既有资料或选择栏目新建 Markdown。新文章默认草稿，检查完再把 `draft` 改为 `false`。上传附件会直接写入 `public/files` 并生成同名 JSON，请勿放入私密文件。编辑旧文件会在 `.studio-backups` 留存备份。修改 `profile.json` 更新首页介绍。请用 `npm run dev` 再核对实际 MDX、数学公式和排版。
+3. 主站构建前设置 `STATIC_EXPORT=true`，镜像另用项目工作流中的三个环境变量。在对应环境执行 `npm run build` 和 `npm run test:site`。本机 Windows 测试默认使用 Chrome，Linux 先运行 `npx playwright install --with-deps chromium`。测试监听 4472 与 4390 端口，测试前先退出工作台。编辑器测试只写临时目录。
+4. 如需发布，核对 `git status` 后用 `git add` 明确选择文件。`npm run release` 仅在交互终端运行，检查分支、远程地址、暂存区、类型、规范和生产构建。确认 `COMMIT` 创建本地提交。再次确认 `PUBLISH` 才会推送该提交并触发自动发布。请勿在未审核时输入确认词。若已提交但未推送，可核对后按原有手动 Git 流程发布。
+5. 在静态部署完成后运行 `npm run verify:release`，比对两站构建版本并检查搜索索引与首图。GitHub Pages 工作流也会在部署完成后执行核对。Vercel 应提供 `VERCEL_GIT_COMMIT_SHA` 或可读的 Git 元数据。镜像使用主站规范网址，迁移域名时同步调整 `NEXT_PUBLIC_CANONICAL_URL` 和 `lib/stations.ts`。

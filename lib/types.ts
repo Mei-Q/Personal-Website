@@ -84,6 +84,7 @@ export type ArchiveGroup = {
 
 
 export type Preview = {
+  checksum?:string;
   id: string;
   bytes: number;
   kind: "pdf" | "document" | "image" | "table" | "code";

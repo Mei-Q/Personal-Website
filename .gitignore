@@ -25,3 +25,7 @@ public/files/tutorials/*.mdx
 # Rebuilt on dev/build; do not commit document derivatives
 public/reader-assets/
 .reader-cache/
+
+test-results/
+playwright-report/
+.studio-backups/

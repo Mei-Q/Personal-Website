@@ -1,4 +1,6 @@
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import mammoth from "mammoth";
@@ -25,6 +27,22 @@ const core = "tesseract-core-lstm.wasm.js";
 fs.copyFileSync("node_modules/tesseract.js-core/" + core, ocr + "/" + core);
 fs.copyFileSync("node_modules/tesseract.js-core/LICENSE", ocr + "/LICENSE");
 
+for (const size of [192, 512]) {
+  const canvas = createCanvas(size, size);
+  const svg = fs
+    .readFileSync("app/icon.svg", "utf8")
+    .replace(
+      'width="64" height="64"',
+      'width="' + size + '" height="' + size + '"'
+    );
+  canvas
+    .getContext("2d")
+    .drawImage(await loadImage(Buffer.from(svg)), 0, 0, size, size);
+  fs.writeFileSync(
+    root + "/icon-" + size + ".png",
+    canvas.toBuffer("image/png")
+  );
+}
 const index = {};
 const codeLanguages = {
   py: "python",
@@ -172,7 +190,32 @@ for (const rel of fs.readdirSync("public/files", { recursive: true })) {
       info = await prepare(file, ext, bytes, dir);
       write(manifest, info);
     }
-    index["/" + file] = { ...info, id, bytes: bytes.length };
+    if (info.kind === "pdf") {
+      const layers = JSON.parse(fs.readFileSync(dir + "/layers.json", "utf8"));
+      for (let i = 0; i < layers.length; i++) {
+        const n = i + 1;
+        const layer = dir + "/layer-" + n + ".json";
+        if (!fs.existsSync(layer)) write(layer, layers[i]);
+        const small = dir + "/mobile-" + n + ".webp";
+        if (!fs.existsSync(small)) {
+          const img = await loadImage(dir + "/" + n + ".webp");
+          const canvas = createCanvas(
+            760,
+            Math.round((760 * img.height) / img.width)
+          );
+          canvas
+            .getContext("2d")
+            .drawImage(img, 0, 0, canvas.width, canvas.height);
+          fs.writeFileSync(small, await canvas.encode("webp", 79));
+        }
+      }
+    }
+    index["/" + file] = {
+      ...info,
+      id,
+      bytes: bytes.length,
+      checksum: createHash("sha256").update(bytes).digest("hex")
+    };
   } catch (error) {
     console.warn("Preview unavailable:", file, error.message);
   }
@@ -180,3 +223,20 @@ for (const rel of fs.readdirSync("public/files", { recursive: true })) {
 fs.mkdirSync(".reader-cache", { recursive: true });
 write(".reader-cache/index.json", index);
 console.log("Prepared", Object.keys(index).length, "local previews.");
+// Use a common build identity on Vercel and Pages, independent of their URL prefixes.
+let revision = [process.env.VERCEL_GIT_COMMIT_SHA, process.env.GITHUB_SHA].find(
+  (v) => /^[a-f0-9]{40}$/i.test(v || "")
+);
+if (!revision && fs.existsSync(".git")) {
+  try {
+    revision = execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8"
+    }).trim();
+  } catch {
+    /* archive builds can omit Git metadata */
+  }
+}
+write(root + "/release.json", {
+  revision: revision ?? null,
+  documents: Object.keys(index).length
+});

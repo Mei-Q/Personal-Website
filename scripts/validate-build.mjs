@@ -70,6 +70,30 @@ for (const path of paths) {
     html.includes(`rel="manifest" href="${prefix}/manifest.webmanifest"`),
     `Invalid manifest: ${file}`
   );
+  assert(!html.includes("示例作者 A"), "Placeholder author: " + file);
+  for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/g)) {
+    if (href.startsWith("//")) continue;
+    const target = decodeURIComponent(href.split(/[?#]/)[0]);
+    assert(
+      !prefix || target === prefix || target.startsWith(prefix + "/"),
+      "Wrong internal path: " + target
+    );
+    const local = target
+      .slice(prefix.length)
+      .replace(/^\//, "")
+      .replace(/\/$/, "");
+    if (
+      !local ||
+      local === "rss.xml" ||
+      local === "sitemap.xml" ||
+      local === "robots.txt"
+    )
+      continue;
+    assert(
+      paths.includes(local) || existsSync(join(assets, local)),
+      "Broken link in " + file + " -> " + target
+    );
+  }
   const first = html.match(/<img\b[^>]*\bsrc="([^"]+\/first\.webp)"[^>]*>/);
   if (first) {
     assert(
@@ -113,12 +137,34 @@ for (const path of paths) {
     readers++;
   }
 }
-for (const name of ["pdf.min.mjs", "pdf.worker.min.mjs", "pdf.min.js", "pdf.worker.min.js"]) {
+for (const name of [
+  "pdf.min.mjs",
+  "pdf.worker.min.mjs",
+  "pdf.min.js",
+  "pdf.worker.min.js"
+]) {
   assert(
     existsSync(join(assets, "pdfjs", name)),
     `Missing PDF.js asset: ${name}`
   );
 }
+const index = JSON.parse(
+  readFileSync(
+    join(root, exportStatic ? "index-data.json" : "index-data.json.body"),
+    "utf8"
+  )
+);
+assert(
+  index.length > 0 &&
+    index.every((i) => paths.includes(decodeURIComponent(i.href).slice(1))),
+  "Broken search targets"
+);
+for (const name of [
+  "sw.js",
+  "reader-assets/icon-192.png",
+  "reader-assets/icon-512.png"
+])
+  assert(existsSync(join(assets, name)), name);
 const previews = JSON.parse(readFileSync(".reader-cache/index.json", "utf8"));
 for (const [href, preview] of Object.entries(previews)) {
   const directory = join(assets, "reader-assets", preview.id);
@@ -143,7 +189,9 @@ for (const [href, preview] of Object.entries(previews)) {
     "layers.json",
     ...preview.pages.flatMap((_, i) => [
       i + 1 + ".webp",
-      "t" + (i + 1) + ".webp"
+      "t" + (i + 1) + ".webp",
+      "mobile-" + (i + 1) + ".webp",
+      "layer-" + (i + 1) + ".json"
     ])
   ]) {
     assert(

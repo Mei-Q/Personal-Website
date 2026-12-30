@@ -14,7 +14,9 @@ export function GET() {
     display: "standalone",
     background_color: "#f7f8f6",
     theme_color: "#0f766e",
+    scope:withBasePath("/"),
     icons: [
+      ...[192,512].map(size=>({src:withBasePath("/reader-assets/icon-"+size+".png"),sizes:size+"x"+size,type:"image/png"})),
       {
         src: withBasePath("/icon.svg"),
         sizes: "64x64",

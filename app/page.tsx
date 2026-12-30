@@ -1,3 +1,5 @@
+import { Resume } from "@/components/study/resume";
+import { getAllContent } from "@/lib/content";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -23,6 +25,9 @@ import { formatDate, withBasePath } from "@/lib/utils";
 
 export default function HomePage() {
   const recent = getRecentContent(6);
+  const pinned = getAllContent()
+    .filter((i) => i.featured)
+    .slice(0, 3);
   const papers = getCollection("papers").slice(0, 2);
   const projects = getFeaturedProjects(3);
 
@@ -35,26 +40,26 @@ export default function HomePage() {
             <Badge>科研博客</Badge>
             <Badge>Open Research Notes</Badge>
           </div>
-          <h1 className="max-w-4xl text-3xl font-semibold leading-tight tracking-normal sm:text-5xl lg:text-6xl">
+          <h1 className="max-w-4xl text-balance text-3xl font-semibold leading-tight tracking-normal sm:text-5xl lg:text-6xl">
             {siteConfig.name}
           </h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-[rgb(var(--muted-foreground))] sm:text-lg sm:leading-8">
+          <p className="mt-5 max-w-2xl text-pretty text-base leading-7 text-[rgb(var(--muted-foreground))] sm:text-lg sm:leading-8">
             {siteConfig.description}
           </p>
-          <div className="mt-7 grid gap-3 sm:flex sm:flex-wrap">
+          <div className="home-actions mt-6 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
             <Link
-              href="/posts"
+              href="/tutorials"
               className="inline-flex items-center justify-center gap-2 rounded-md bg-lab-teal px-4 py-2.5 text-sm font-medium text-white"
             >
               <Newspaper className="h-4 w-4" />
-              阅读文章
+              浏览教程
             </Link>
             <Link
-              href="/papers"
+              href="/resources"
               className="inline-flex items-center justify-center gap-2 rounded-md border border-[rgb(var(--border))] bg-[rgb(var(--panel))] px-4 py-2.5 text-sm font-medium"
             >
               <BookOpenText className="h-4 w-4" />
-              论文笔记
+              资料中心
             </Link>
             <Link
               href="/search"
@@ -64,18 +69,29 @@ export default function HomePage() {
               全站搜索
             </Link>
           </div>
-          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+          <div className="home-stats mt-6 grid gap-1 grid-cols-5 sm:gap-3">
             {[
               ["研究文章", getCollection("posts").length],
               ["论文笔记", getCollection("papers").length],
-              ["项目档案", getCollection("projects").length]
+              ["项目档案", getCollection("projects").length],
+              ["教程", getCollection("tutorials").length],
+              [
+                "资料",
+                new Set(
+                  getAllContent().flatMap((i) =>
+                    i.attachments.map((a) => a.href)
+                  )
+                ).size
+              ]
             ].map(([label, value]) => (
               <div
                 key={label}
                 className="rounded-lg border border-[rgb(var(--border))] bg-[rgb(var(--panel))] p-4"
               >
                 <div className="text-2xl font-semibold">{value}</div>
-                <div className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">{label}</div>
+                <div className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
+                  {label}
+                </div>
               </div>
             ))}
           </div>
@@ -124,6 +140,41 @@ export default function HomePage() {
         </div>
       </section>
 
+      <Resume />
+      {pinned.length > 0 && (
+        <div className="lab mt-8">
+          <h2>精选阅读</h2>
+          <div className="mt-2 grid gap-3 sm:grid-cols-3">
+            {pinned.map((i) => (
+              <Link
+                prefetch={false}
+                className="rounded-lg border-l-2 border-lab-teal bg-[rgb(var(--panel))] p-3"
+                key={i.slug}
+                href={"/" + i.collection + "/" + encodeURIComponent(i.slug)}
+              >
+                {i.title} ↗
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="lab my-8 grid gap-3 sm:grid-cols-3">
+        {[
+          ["专题学习", "从地质基础到三维建模", "/topics"],
+          ["科研工具箱", "坐标、产状与赤平投影", "/tools"],
+          ["三维地质实验室", "地层剖切、钻孔与点云", "/models"]
+        ].map(([name, info, path]) => (
+          <Link
+            prefetch={false}
+            href={path}
+            key={path}
+            className="lab-card transition hover:border-lab-teal"
+          >
+            <strong className="text-base">{name} ↗</strong>
+            <p className="muted mt-2">{info}</p>
+          </Link>
+        ))}
+      </div>
       <section className="mt-16">
         <SectionHeading
           eyebrow="Research Focus"
@@ -160,7 +211,11 @@ export default function HomePage() {
         />
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {recent.map((item) => (
-            <ContentCard key={`${item.collection}-${item.slug}`} item={item} compact />
+            <ContentCard
+              key={`${item.collection}-${item.slug}`}
+              item={item}
+              compact
+            />
           ))}
         </div>
       </section>
@@ -180,7 +235,11 @@ export default function HomePage() {
           </div>
         </div>
         <aside>
-          <SectionHeading eyebrow="Papers" title="代表论文阅读" href="/papers" />
+          <SectionHeading
+            eyebrow="Papers"
+            title="代表论文阅读"
+            href="/papers"
+          />
           <div className="space-y-4">
             {papers.map((paper) => (
               <Link

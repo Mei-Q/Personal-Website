@@ -583,7 +583,7 @@ export function getAllStaticPaths() {
     "/projects",
     "/tutorials",
     "/archive",
-    "/resources",
+    "/resources", "/topics","/study","/tools","/models",
     "/tags",
     "/categories",
     "/search",

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Container } from "@/components/layout/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SearchClient } from "@/app/search/search-client";
-import { getSearchIndex } from "@/lib/content";
+
 import { createMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createMetadata({
@@ -12,7 +12,7 @@ export const metadata: Metadata = createMetadata({
 });
 
 export default function SearchPage() {
-  const items = getSearchIndex();
+
 
   return (
     <Container className="py-10">
@@ -22,7 +22,7 @@ export default function SearchPage() {
         title="全站搜索"
         description="搜索文章、章节和文档正文，点击匹配结果可直达相应章节或 PDF 页面。"
       />
-      <SearchClient items={items} />
+      <SearchClient />
     </Container>
   );
 }

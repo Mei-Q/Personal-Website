@@ -311,7 +311,7 @@ body:has(.reader-expanded) {
   left: 50%;
   transform-origin: center;
 }
-.reader-paper > img,
+.reader-paper picture img,
 .reader-layer {
   position: absolute;
   inset: 0;
@@ -437,4 +437,58 @@ body:has(.reader-expanded) {
   .reader-expanded .reader-foot {
     display: none;
   }
+}
+
+.reader-text.green {
+  background: #dcebd5;
+  color: #23412c;
+}
+.reader-text.green .prose,
+.reader-text.green .prose :is(p, h2, h3, strong) {
+  color: inherit;
+}
+.night-pdf .reader-paper picture img {
+  filter: invert(0.91) hue-rotate(180deg);
+}
+.crop-pdf .reader-paper {
+  transform: translate(-50%, -50%) rotate(var(--paper-angle)) scale(1.1) !important;
+}
+
+::highlight(note-yellow) {
+  background: #facc1588;
+}
+::highlight(note-blue) {
+  background: #38bdf888;
+}
+::highlight(note-pink) {
+  background: #f472b688;
+}
+::highlight(note-under) {
+  text-decoration: underline 2px #0d9488;
+}
+::highlight(note-strike) {
+  text-decoration: line-through 2px #ef4444;
+}
+@media (max-width: 650px) {
+  .reader-actions {
+    flex-wrap: nowrap;
+    overflow: auto;
+    justify-content: flex-start;
+  }
+  .reader-actions > * {
+    flex-shrink: 0;
+  }
+  .reader-expanded .reader-controls {
+    max-height: 53dvh;
+    overflow: auto;
+  }
+}
+.reader-panel .reader-row select {
+  max-width: 100%;
+}
+.reader-panel .reader-row a {
+  text-decoration: underline;
+}
+.reader-panel [aria-pressed="true"] {
+  outline: 1px solid rgb(var(--accent));
 }

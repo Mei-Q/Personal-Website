@@ -135,6 +135,7 @@ function validateMarkdownFile(filePath, collection) {
   validateDownloadEntries(filePath, data.downloads, "downloads");
   validateDownloadEntries(filePath, data.attachments, "attachments");
 
+  if (!data.draft && data.authors?.some?.((v)=>/示例作者|your name/i.test(v)))pushIssue(errors,filePath,"Please replace placeholder authors before publishing.");
   if (collection === "papers") {
     validateStringArrayField(filePath, data, "authors");
   }

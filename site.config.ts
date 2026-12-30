@@ -1,20 +1,20 @@
+import profile from "./profile.json";
 import { Github, GraduationCap, Mail, Newspaper, Rss } from "lucide-react";
 
 export const siteConfig = {
-  name: "Sweet Lemon Research Lab",
+  name: profile.name,
   shortName: "Sweet Lemon Lab",
-  description:
-    "一个面向地质三维可视化、科研软件实践、论文阅读和项目开源的个人实验室网站。",
+  description:profile.description,
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://personal-website-sweetlemon.vercel.app",
   locale: "zh-CN",
   author: {
-    name: "Sweet Lemon",
+    name: profile.author,
     title: "Student / Research Software Learner",
     affiliation: "East China University of Technology (ECUT)",
     email: "2584368372@qq.com",
     location: "Jiangxi, China",
     avatar: "/images/avatar.jpg",
-    bio: "关注地质三维可视化、科研软件工具链、可复现实验和知识管理。这个网站用于长期沉淀论文阅读、项目代码、实验记录、教程资料和可下载学术资源。",
+    bio: profile.bio,
     links: [
       {
         label: "GitHub",
@@ -45,6 +45,9 @@ export const siteConfig = {
     { label: "项目", href: "/projects" },
     { label: "教程", href: "/tutorials" },
     { label: "资料", href: "/resources" },
+    { label: "专题", href: "/topics" },
+    { label: "工具", href: "/tools" },
+    { label: "书房", href: "/study" },
     { label: "归档", href: "/archive" },
     { label: "搜索", href: "/search" },
     { label: "CV", href: "/cv" },

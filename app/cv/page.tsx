@@ -1,3 +1,4 @@
+import {PrintCV} from "./print";
 import type { Metadata } from "next";
 import { Award, BookOpen, BriefcaseBusiness, Download, GraduationCap, Mail } from "lucide-react";
 import { siteConfig } from "@/site.config";
@@ -129,9 +130,9 @@ export default function CvPage() {
             <section className="rounded-lg border border-dashed border-[rgb(var(--border))] bg-[rgb(var(--panel))] p-5 text-sm leading-6 text-[rgb(var(--muted-foreground))]">
               <div className="mb-2 flex items-center gap-2 font-semibold text-[rgb(var(--foreground))]">
                 <Download className="h-4 w-4 text-lab-teal" />
-                CV PDF 预留
+                简历导出 · CV
               </div>
-              将简历 PDF 放到 <code>/public/files/about/cv.pdf</code> 或在本页添加下载链接后，可作为正式学术简历分享。
+              <PrintCV/>
             </section>
           </aside>
         </div>

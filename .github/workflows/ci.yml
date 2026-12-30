@@ -16,6 +16,7 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     env:
+      STATIC_EXPORT: "true"
       NEXT_PUBLIC_SITE_URL: "https://personal-website-sweetlemon.vercel.app"
     steps:
       - name: Checkout
@@ -41,3 +42,8 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Install Chromium for reader tests
+        run: npx playwright install --with-deps chromium
+      - name: Test static site and local studio
+        run: npm run test:site
