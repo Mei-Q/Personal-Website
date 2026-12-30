@@ -22,7 +22,9 @@ async function check(site) {
     assert.equal(release.revision, expected, site + " still updating");
   const index = await (await read(site + "/index-data.json")).json();
   assert(index.length > 0);
-  const sample = index.find((i) => i.downloadTypes.includes("PDF"));
+  // Mixed-format articles render the first document, often Markdown, on load.
+  const pdfItems = index.filter((i) => i.downloadTypes.includes("PDF"));
+  const sample = pdfItems.find((i) => /\.pdf$/i.test(i.documents[0]?.key));
   if (sample) {
     const html = await (await read(site + sample.href + end)).text();
     const src = html.match(/<img[^>]*src="([^"]*\/first.webp)"/)?.[1];
@@ -35,6 +37,16 @@ async function check(site) {
     );
     const image = await read(new URL(src, site));
     assert((await image.arrayBuffer()).byteLength > 0);
+  }
+  const mixed = pdfItems.find((i) => !/\.pdf$/i.test(i.documents[0]?.key));
+  if (mixed) {
+    const attachments = mixed.documents.filter((f) => /\.pdf$/i.test(f.key));
+    assert(attachments.length, "Missing PDF attachments on " + site);
+    for (const file of attachments) {
+      assert(file.id, "Missing preview for " + file.key);
+      const image = await read(site + "/reader-assets/" + file.id + "/first.webp");
+      assert((await image.arrayBuffer()).byteLength > 0);
+    }
   }
   console.log(site, release.revision, index.length + " items");
   return release.revision;
