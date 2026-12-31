@@ -15,6 +15,7 @@ export type Entry = {
   time: number;
   page: number;
   percent: number;
+  visits?: number;
   fav?: boolean;
   offline?: string;
 };
@@ -35,6 +36,9 @@ export function record(file: ReaderFile, p?: Position, extra?: Partial<Entry>) {
     time: 0,
     page: 1,
     percent: 0,
+    visits:
+      (old?.visits || 0) +
+      (p && (!old?.time || p.time - old.time > 30 * 60 * 1000) ? 1 : 0),
     ...(old
       ? {
           fav: old.fav,

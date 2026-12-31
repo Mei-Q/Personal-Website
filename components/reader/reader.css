@@ -492,3 +492,50 @@ body:has(.reader-expanded) {
 .reader-panel [aria-pressed="true"] {
   outline: 1px solid rgb(var(--accent));
 }
+
+.comparison {
+  width: min(96vw, 1640px);
+  height: 94dvh;
+  margin: auto;
+  color: inherit;
+  background: rgb(var(--panel));
+  border: var(--edge);
+  border-radius: 12px;
+}
+.comparison::backdrop {
+  background: rgb(0 12 20/0.7);
+}
+body:has(.comparison[open]) {
+  overflow: hidden;
+}
+.compare-layout,
+.compare-panes section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+}
+.compare-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.compare-paper {
+  flex: 1;
+  overflow: auto;
+  border: var(--edge);
+  padding: 10px;
+  overscroll-behavior: contain;
+}
+.reader-article :is(p, li) {
+  line-height: inherit;
+}
+@media (max-width: 720px) {
+  .compare-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}

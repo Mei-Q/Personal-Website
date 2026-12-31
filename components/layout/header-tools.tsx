@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Search, ArrowLeftRight } from "lucide-react";
+import { sample } from "@/components/study/timing";
 import { otherSite } from "@/lib/stations";
 const Quick = dynamic(
   () => import("@/app/search/search-client").then((m) => m.SearchClient),
@@ -16,6 +17,7 @@ export function HeaderTools() {
     ref.current?.showModal();
   }
   useEffect(() => {
+    const record = window.setTimeout(() => sample(), 1600);
     const key = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
@@ -42,7 +44,10 @@ export function HeaderTools() {
         })
         .catch(() => setMessage("离线阅读暂不可用"));
     }
-    return () => document.removeEventListener("keydown", key);
+    return () => {
+      window.clearTimeout(record);
+      document.removeEventListener("keydown", key);
+    };
   }, []);
   return (
     <>
@@ -52,7 +57,14 @@ export function HeaderTools() {
       <button
         title="切换主站与镜像"
         aria-label="切换站点"
-        onClick={() => location.assign(otherSite())}
+        onClick={() => {
+          const position =
+            document.querySelector<HTMLElement>(".reader-session")?.dataset
+              .readingPosition;
+          location.assign(
+            otherSite(location.hash.startsWith("#code-") ? undefined : position)
+          );
+        }}
       >
         <ArrowLeftRight size={18} />
       </button>

@@ -9,7 +9,7 @@ import {
 import { readLocal, saveLocal, type Mark } from "@/components/reader/storage";
 import { FastLink } from "@/components/reader/fast-link";
 import { withBasePath } from "@/lib/utils";
-import { stations } from "@/lib/stations";
+import { StationReport } from "@/components/study/performance";
 import Papers from "./papers";
 const prefix = "lab:reader:" + withBasePath("/files/");
 function notes(key: string) {
@@ -51,8 +51,7 @@ export default function Workbench() {
   }, []);
   const [list, set] = useState<Entry[]>([]),
     [tab, choose] = useState("最近阅读"),
-    [msg, notify] = useState(""),
-    [ping, status] = useState("");
+    [msg, notify] = useState("");
   function sync() {
     set(Object.values(entries()).sort((a, b) => b.time - a.time));
   }
@@ -158,32 +157,6 @@ export default function Workbench() {
     } catch {
       notify("备份格式异常或存储空间不足，请检查记录。");
     }
-  }
-  async function test() {
-    status("正在检测…");
-    status(
-      (
-        await Promise.all(
-          stations.map(async (base, i) => {
-            const t = performance.now();
-            const site = i ? "镜像" : "主站";
-            try {
-              await fetch(base + "/icon.svg", {
-                mode: "no-cors",
-                cache: "no-store",
-                credentials: "omit",
-                signal: AbortSignal.timeout(7000)
-              });
-              return (
-                site + " 响应 " + Math.round(performance.now() - t) + " ms"
-              );
-            } catch {
-              return site + " 暂未响应";
-            }
-          })
-        )
-      ).join(" · ")
-    );
   }
   const results = list.filter((i) =>
     tab === "收藏"
@@ -291,13 +264,7 @@ export default function Workbench() {
           </label>
         </div>
         <p role="status">{msg}</p>
-        <div className="row">
-          <button onClick={test}>检测两站响应耗时</button>
-          {ping}
-        </div>
-        <small>
-          仅在点击检测时访问两站。工具栏的双箭头可切换站点。离线使用请直接打开已保存的文档，或从首页继续阅读。
-        </small>
+        <StationReport />
       </section>
     </div>
   );

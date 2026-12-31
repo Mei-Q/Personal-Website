@@ -138,11 +138,11 @@ for (const collection of collections) {
   const entries = fs.readdirSync(filesDir).filter((fileName) => documentFilePattern.test(fileName));
   const seen = new Set();
   for (const fileName of entries) {
-    const slug = slugFromDocumentFile(fileName);
-    if (seen.has(slug) || generatedOgNames.has(`${collection}-${slug}`)) continue;
-    seen.add(slug);
     const metadata = readJsonIfExists(path.join(filesDir, `${path.basename(fileName, path.extname(fileName))}.json`));
+    const slug = /^[a-z0-9\u3400-\u9fff-]+$/i.test(metadata.slug??"")?metadata.slug:slugFromDocumentFile(fileName);
+    if (seen.has(slug) || generatedOgNames.has(`${collection}-${slug}`)) continue;
     if (metadata.draft === true) continue;
+    seen.add(slug);
     writeOg(`${collection}-${slug}`, {
       eyebrow: `${collection.toUpperCase()} DOWNLOAD`,
       title: metadata.title ?? titleFromFile(fileName),

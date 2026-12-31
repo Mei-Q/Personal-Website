@@ -1,3 +1,4 @@
+import { ResearchBanner } from "@/components/blog/research-banner";
 import { Resume } from "@/components/study/resume";
 import { getAllContent } from "@/lib/content";
 import Image from "next/image";
@@ -141,6 +142,7 @@ export default function HomePage() {
       </section>
 
       <Resume />
+      <ResearchBanner />
       {pinned.length > 0 && (
         <div className="lab mt-8">
           <h2>精选阅读</h2>
@@ -179,7 +181,7 @@ export default function HomePage() {
         <SectionHeading
           eyebrow="Research Focus"
           title="研究方向"
-          description="首页以个人实验室的方式呈现研究身份、长期兴趣和正在维护的知识资产。"
+          description="从地质模型到可复现的科研软件实践。"
         />
         <div className="grid gap-5 md:grid-cols-3">
           {siteConfig.researchInterests.map((interest, index) => {
@@ -225,7 +227,7 @@ export default function HomePage() {
           <SectionHeading
             eyebrow="Projects"
             title="代表项目"
-            description="展示科研工具、实验系统和开源项目，详情页可继续补充设计记录与实验结果。"
+            description="科研工具、实验系统与开源实践。"
             href="/projects"
           />
           <div className="grid gap-5 md:grid-cols-2">
@@ -260,18 +262,29 @@ export default function HomePage() {
       <section className="mt-16">
         <SectionHeading eyebrow="Lab Log" title="近期研究动态" />
         <div className="space-y-4 border-l border-[rgb(var(--border))] pl-5">
-          {siteConfig.updates.map((update) => (
-            <div key={`${update.date}-${update.title}`} className="relative">
-              <span className="absolute -left-[1.6rem] top-1.5 h-3 w-3 rounded-full border-2 border-[rgb(var(--background))] bg-lab-teal" />
-              <time className="text-xs text-[rgb(var(--muted-foreground))]">
-                {formatDate(update.date)}
-              </time>
-              <h3 className="mt-1 font-semibold">{update.title}</h3>
-              <p className="mt-1 text-sm leading-6 text-[rgb(var(--muted-foreground))]">
-                {update.description}
-              </p>
-            </div>
-          ))}
+          {recent
+            .slice(0, 4)
+            .map((item) => ({
+              date: item.updated || item.date || "",
+              title: item.title,
+              description: item.description,
+              href: "/" + item.collection + "/" + item.slug
+            }))
+            .map((update) => (
+              <div
+                key={`${update.date}-$<Link href={update.href} prefetch={false}>{update.title}</Link>`}
+                className="relative"
+              >
+                <span className="absolute -left-[1.6rem] top-1.5 h-3 w-3 rounded-full border-2 border-[rgb(var(--background))] bg-lab-teal" />
+                <time className="text-xs text-[rgb(var(--muted-foreground))]">
+                  {formatDate(update.date)}
+                </time>
+                <h3 className="mt-1 font-semibold">{update.title}</h3>
+                <p className="mt-1 text-sm leading-6 text-[rgb(var(--muted-foreground))]">
+                  {update.description}
+                </p>
+              </div>
+            ))}
         </div>
       </section>
     </Container>

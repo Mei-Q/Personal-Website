@@ -10,7 +10,6 @@ export function Resume() {
         Object.values(entries())
           .filter((i) => i.time > 0)
           .sort((a, b) => b.time - a.time)
-          .slice(0, 3)
       );
     }
     const id = requestAnimationFrame(sync);
@@ -21,11 +20,15 @@ export function Resume() {
     };
   }, []);
   if (!items.length) return null;
+  const frequent = items
+    .filter((i) => (i.visits || 0) > 1)
+    .sort((a, b) => (b.visits || 0) - (a.visits || 0))
+    .slice(0, 3);
   return (
     <section className="lab mt-8">
       <h2>继续阅读</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        {items.map((i) => (
+        {items.slice(0, 3).map((i) => (
           <FastLink key={i.key} href={i.url} className="lab-card">
             <strong>{i.title}</strong>
             <div className="my-2 h-1 rounded bg-[rgb(var(--muted))]">
@@ -40,6 +43,16 @@ export function Resume() {
           </FastLink>
         ))}
       </div>
+      {frequent.length > 0 && (
+        <div className="row mt-4">
+          <small>本机常读</small>
+          {frequent.map((i) => (
+            <FastLink key={i.key} className="lab-link" href={i.url}>
+              {i.title} · {i.visits} 次
+            </FastLink>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

@@ -28,12 +28,13 @@ import {
 import type { ReaderFile, Layer } from "@/lib/types";
 import { withBasePath } from "@/lib/utils";
 import { PdfReader } from "@/components/blog/pdf-reader";
-import { asset, readerUrl, readLocal } from "./storage";
+import { asset, readerUrl, readLocal, saveLocal } from "./storage";
 import { useReading } from "./use-reading";
 import { Actions } from "@/components/study/actions";
 import { Ink, useHighlights, AnnotationPanel } from "./annotations";
 import { PageImage } from "./page-image";
 import { DocumentView } from "./document-view";
+import { Compare } from "./compare";
 import { Ocr, Share } from "./tools";
 import "./reader.css";
 
@@ -188,6 +189,7 @@ export function DocumentReader({ files, title, children }: ReaderProps) {
                 <strong title={file.label}>{file.label}</strong>
               ) : null}
             </div>
+            <Compare key={file.key} files={files} active={file} />
             <Tool
               label={view === "focus" ? "退出专注阅读" : "专注阅读"}
               onClick={() => changeView("focus")}
@@ -254,6 +256,25 @@ export function DocumentReader({ files, title, children }: ReaderProps) {
   );
 }
 
+function usePreference(name: string, fallback: string) {
+  const key = "lab:typography:" + name;
+  const [value, set] = useState(fallback);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const stored = readLocal(key, fallback);
+      if (typeof stored === "string") set(stored);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [key, fallback]);
+  return [
+    value,
+    (next: string) => {
+      set(next);
+      saveLocal(key, next);
+    }
+  ] as const;
+}
+
 function Session({
   file,
   header,
@@ -278,9 +299,10 @@ function Session({
   const [notice, setNotice] = useState("");
   const [link, setLink] = useState("");
   const [original, setOriginal] = useState(false);
-  const [tone, setTone] = useState("");
-  const [leading, setLeading] = useState("1.85");
-  const [column, setColumn] = useState("100%");
+  const [tone, setTone] = usePreference("tone", "");
+  const [leading, setLeading] = usePreference("leading", "1.85");
+  const [font, setFont] = usePreference("font", "");
+  const [column, setColumn] = usePreference("column", "100%");
   const [headings, setHeadings] = useState<string[]>([]);
   const [textMatches, setTextMatches] = useState<Range[]>([]);
   const [matchIndex, setMatchIndex] = useState(-1);
@@ -609,7 +631,17 @@ function Session({
   const deck = file.preview?.pages ?? [];
   const visiblePage = mode === "spread" ? page - ((page - 1) % 2) : page;
   return (
-    <div className="reader-session" onKeyDown={keyDown} tabIndex={0}>
+    <div
+      className="reader-session"
+      data-reading-position={
+        readerUrl("", file.key, total ? page : undefined) +
+        (!total ? "&pos=" + r.fraction.toFixed(5) : "")
+      }
+      onKeyDown={(e) => {
+        if (!(e.target as HTMLElement).closest("dialog")) keyDown(e);
+      }}
+      tabIndex={0}
+    >
       {hidden && expanded && (
         <button
           className="absolute right-4 top-2 z-10"
@@ -842,6 +874,16 @@ function Session({
                       <option value="sepia">暖纸</option>
                       <option value="green">护眼绿</option>
                       <option value="night">夜读</option>
+                    </select>
+                    <select
+                      aria-label="阅读字体"
+                      value={font}
+                      onChange={(e) => setFont(e.target.value)}
+                    >
+                      <option value="">默认字体</option>
+                      <option value="serif">衬线</option>
+                      <option value="sans-serif">无衬线</option>
+                      <option value="monospace">等宽</option>
                     </select>
                     <select
                       aria-label="行距"
@@ -1165,7 +1207,12 @@ function Session({
             </div>
           ) : (
             <div
-              style={{ maxWidth: column, margin: "auto", lineHeight: leading }}
+              style={{
+                fontFamily: font,
+                maxWidth: column,
+                margin: "auto",
+                lineHeight: leading
+              }}
             >
               <DocumentView
                 file={file}

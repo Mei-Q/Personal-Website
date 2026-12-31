@@ -11,14 +11,55 @@ type Item = SearchItem & {
   documents: { key: string; id?: string }[];
 };
 type Segment = Item["segments"][number];
+function hitLine(s: Segment, word: string) {
+  return (
+    s.text.split("\n").findIndex((line) => line.toLowerCase().includes(word)) +
+    1
+  );
+}
 function target(item: Item, s?: Segment, word = "") {
+  if (s?.block) return item.href + "#code-" + s.block + "-L" + hitLine(s, word);
   return s?.file
     ? readerUrl(item.href, s.file, s.page) + "&find=" + encodeURIComponent(word)
     : s?.section
       ? item.href + "#" + encodeURIComponent(s.section)
       : item.href;
 }
-let pending: Promise<Item[]> | undefined;
+const cache = new Map<string, Promise<Item[]>>();
+function part(name: string) {
+  const pending = cache.get(name);
+  if (pending) return pending;
+  const req = fetch(
+    withBasePath(
+      name === "full" ? "/index-data.json" : "/search-data/" + name + ".json"
+    )
+  )
+    .then((r) => {
+      if (!r.ok) throw Error("搜索索引不可用");
+      return r.json() as Promise<Item[]>;
+    })
+    .catch((e) => {
+      cache.delete(name);
+      throw e;
+    });
+  cache.set(name, req);
+  return req;
+}
+async function loadParts(scope: string) {
+  try {
+    const catalog = await part("catalog");
+    if (!scope) return catalog;
+    const names = [...new Set(catalog.map((i) => i.collection))].filter(
+      (v) => scope === "all" || scope === v
+    );
+    const rows = new Map(
+      (await Promise.all(names.map(part))).flat().map((i) => [i.href, i])
+    );
+    return catalog.map((i) => ({ ...i, ...rows.get(i.href) }));
+  } catch {
+    return part("full");
+  }
+}
 const defaults = {
   q: "",
   type: "",
@@ -54,13 +95,20 @@ export function SearchClient({
       window.history.replaceState(window.history.state, "", url);
     }
   }
-  function load() {
-    pending ??= fetch(withBasePath("/index-data.json")).then((r) => {
-      if (!r.ok) throw Error();
-      return r.json();
-    });
-    pending
+  const [attempt, retry] = useState(0);
+  const scope = q
+    .trim()
+    .split(/\s+/)
+    .some((w) => w && !/^(tag|type):./i.test(w))
+    ? collection || "all"
+    : "";
+  const [loaded, ready] = useState("");
+  useEffect(() => {
+    let active = true;
+    loadParts(scope)
       .then((v) => {
+        if (!active) return;
+        ready(scope);
         const corrections = Object.values(
           readLocal<
             Record<
@@ -85,13 +133,14 @@ export function SearchClient({
         setError(false);
       })
       .catch(() => {
-        pending = undefined;
-        setError(true);
+        if (active) setError(true);
       });
-  }
+    return () => {
+      active = false;
+    };
+  }, [scope, attempt]);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      load();
       setHistory(readLocal("lab:queries", []));
       if (!quick) {
         const params = new URLSearchParams(location.search);
@@ -113,6 +162,28 @@ export function SearchClient({
       );
     close?.();
   }
+  const searchable = useMemo(
+    () =>
+      new Map(
+        items.map((i) => [
+          i,
+          [
+            i.title,
+            i.description,
+            ...i.tags,
+            ...i.categories,
+            i.plainText,
+            i.phonetic,
+            ...i.downloadTypes,
+            i.language,
+            ...i.segments.map((s) => s.text)
+          ]
+            .join(" ")
+            .toLowerCase()
+        ])
+      ),
+    [items]
+  );
   const fuse = useMemo(
     () =>
       new Fuse(items, {
@@ -142,19 +213,7 @@ export function SearchClient({
   );
   let matches = eligible
     .filter((i) => {
-      const all = [
-        i.title,
-        i.description,
-        ...i.tags,
-        ...i.categories,
-        i.plainText,
-        i.phonetic,
-        ...i.downloadTypes,
-        i.language,
-        ...i.segments.map((s) => s.text)
-      ]
-        .join(" ")
-        .toLowerCase();
+      const all = searchable.get(i)!;
       return terms.every((t) => all.includes(t));
     })
     .sort(
@@ -162,11 +221,12 @@ export function SearchClient({
         Number(b.title.toLowerCase().includes(terms[0] || "")) -
         Number(a.title.toLowerCase().includes(terms[0] || ""))
     );
-  if (!matches.length && terms.length)
+  if (!matches.length && terms.length && terms.join(" ").length <= 64)
     matches = fuse
       .search(terms.join(" "))
       .map((r) => r.item)
       .filter((i) => eligible.includes(i));
+  if (loaded !== scope) matches = [];
   if (sort)
     matches.sort((a, b) =>
       (b.updated || b.date || "").localeCompare(a.updated || a.date || "")
@@ -276,8 +336,10 @@ export function SearchClient({
       )}
       <p role="status">
         {error ? (
-          <button onClick={load}>索引加载失败，点此重试</button>
-        ) : !items.length ? (
+          <button onClick={() => retry((v) => v + 1)}>
+            索引加载失败，点此重试
+          </button>
+        ) : !items.length || loaded !== scope ? (
           "正在读取索引…"
         ) : (
           "找到 " + matches.length + " 条结果"
@@ -335,7 +397,15 @@ export function SearchClient({
                     href={target(i, s, word(s))}
                     onClick={remember}
                   >
-                    {s.page ? "第 " + s.page + " 页" : s.section || "文档正文"}
+                    {s.page
+                      ? "第 " + s.page + " 页"
+                      : s.block
+                        ? "代码块 " +
+                          s.block +
+                          " · 第 " +
+                          hitLine(s, word(s)) +
+                          " 行"
+                        : s.section || "文档正文"}
                   </FastLink>
                 ))}
               </div>

@@ -3,7 +3,40 @@ import { useState, useRef, useEffect } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { FastLink } from "@/components/reader/fast-link";
-type Settings = { opacity: number; gap: number; cut: number; off: string[] };
+type Settings = {
+  slip?: number;
+  opacity: number;
+  gap: number;
+  cut: number;
+  off: string[];
+};
+function fault() {
+  const g = new T.Group();
+  for (const sign of [-1, 1]) {
+    ["#bc8051", "#e3ba78", "#77b8ac", "#b2c98d"].forEach((color, i) => {
+      const part = new T.Mesh(
+        new T.BoxGeometry(4.98, 0.8, 10),
+        new T.MeshStandardMaterial({ color })
+      );
+      part.position.set(sign * 2.5, i * 0.8 - 1.2, 0);
+      part.userData.side = sign;
+      part.name =
+        (sign < 0 ? "西盘" : "东盘") +
+        " · " +
+        ["基底", "砂岩", "泥岩", "表层"][i];
+      g.add(part);
+    });
+    const mark = new T.Mesh(
+      new T.BoxGeometry(4.98, 0.025, 0.36),
+      new T.MeshStandardMaterial({ color: "#18534e" })
+    );
+    mark.position.set(sign * 2.5, 1.61, 0);
+    mark.userData.side = sign;
+    mark.name = "地表标志带";
+    g.add(mark);
+  }
+  return g;
+}
 function terrain() {
   const g = new T.Group();
   const colors = ["#b46545", "#d8aa62", "#73a7a0", "#96ad67"];
@@ -232,7 +265,13 @@ export default function Workbench() {
       controls.reset();
       draw();
     }
-    const id = requestAnimationFrame(() => install(terrain()));
+    const id = requestAnimationFrame(() => {
+      if (location.hash === "#fault") {
+        install(fault());
+        title("走滑断层 · 教学示意");
+        set((s) => ({ ...s, slip: 2 }));
+      } else install(terrain());
+    });
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     controls.addEventListener("change", draw);
@@ -252,10 +291,16 @@ export default function Workbench() {
       update: (s) => {
         plane.constant = (s.cut - 50) * 0.14;
         parts.forEach((o, i) => {
+          if (o.userData.side)
+            o.position.z = (o.userData.side * (s.slip || 0)) / 2;
           o.visible = !s.off.includes(String(i));
           o.position.y =
             o.userData.base +
-            (s.gap * 0.03 * (i - (parts.length - 1) / 2)) /
+            (s.gap *
+              0.03 *
+              (s.slip !== undefined
+                ? Math.min(i % 5, 3) - 1.5
+                : i - (parts.length - 1) / 2)) /
               Math.max(1, parts.length / 4) /
               group.scale.x;
           for (const m of [(o as T.Mesh).material].flat()) {
@@ -309,11 +354,42 @@ export default function Workbench() {
           <button onClick={() => viewer.current?.reset()}>复位视角</button>
           <button onClick={() => viewer.current?.save()}>保存截图</button>
           <button onClick={() => open()}>恢复示例</button>
+          <button
+            onClick={() => {
+              viewer.current?.install(fault());
+              title("走滑断层 · 教学示意");
+              set({ cut: 100, opacity: 100, gap: 0, off: [], slip: 2 });
+            }}
+          >
+            走滑断层
+          </button>
           <FastLink href="/tutorials/3dmine实验教程">3DMine 教程 ↗</FastLink>
         </div>
       </section>
       <section className="lab-card stack">
         <h2>模型与图层</h2>
+        {settings.slip !== undefined && (
+          <div className="stack">
+            <label>
+              水平错距 {settings.slip}（示意单位）
+              <input
+                type="range"
+                className="w-full"
+                min="-5"
+                max="5"
+                step=".1"
+                value={settings.slip}
+                onChange={(e) =>
+                  set({ ...settings, slip: e.target.valueAsNumber })
+                }
+              />
+            </label>
+            <small>
+              两盘沿断层反向移动，观察深绿色标志带。此为几何示意，非模拟结果。
+            </small>
+            <FastLink href="/research">查看毕业设计专题 ↗</FastLink>
+          </div>
+        )}
         <input
           aria-label="导入模型"
           type="file"

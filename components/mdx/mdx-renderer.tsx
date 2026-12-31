@@ -9,15 +9,17 @@ import { mdxComponents } from "@/components/mdx/mdx-components";
 
 type MdxRendererProps = {
   source: string;
+  markdown?: boolean;
 };
 
-export function MdxRenderer({ source }: MdxRendererProps) {
+export function MdxRenderer({ source, markdown }: MdxRendererProps) {
   return (
     <MDXRemote
       source={source}
       components={mdxComponents}
       options={{
         mdxOptions: {
+          format: markdown ? "md" : "mdx",
           remarkPlugins: [remarkGfm, remarkMath],
           rehypePlugins: [
             rehypeSlug,

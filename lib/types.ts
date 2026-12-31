@@ -71,7 +71,7 @@ export type SearchItem = Pick<
   href: string;
   hasAttachments: boolean;
   downloadTypes: string[];
-  segments: { text: string; file?: string; page?: number; section?: string }[];
+  segments: { text: string; file?: string; page?: number; section?: string; block?: number }[];
 };
 
 export type ArchiveGroup = {

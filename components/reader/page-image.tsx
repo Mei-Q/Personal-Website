@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import type { Layer, ReaderFile } from "@/lib/types";
+import { sample } from "@/components/study/timing";
 import { asset } from "./storage";
 
 type Props = {
@@ -42,9 +43,16 @@ export const PageImage = memo(function PageImage({
   const active = near || current || thumb;
   useEffect(() => {
     if (thumb || !ref.current) return;
+    const connection = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    const slow =
+      connection?.saveData || connection?.effectiveType?.includes("2g");
     const observer = new IntersectionObserver(
       ([e]) => setNear(e.isIntersecting),
-      { rootMargin: "320px" }
+      { rootMargin: slow ? "60px" : "420px 0px 900px" }
     );
     observer.observe(ref.current);
     return () => observer.disconnect();
@@ -130,7 +138,21 @@ export const PageImage = memo(function PageImage({
               loading={thumb ? "lazy" : "eager"}
               fetchPriority={current && !thumb ? "high" : "auto"}
               onError={() => setFailed(true)}
-              onLoad={() => setFailed(false)}
+              onLoad={(e) => {
+                setFailed(false);
+                if (
+                  first &&
+                  !location.search &&
+                  e.currentTarget.closest(".reader-session") &&
+                  !e.currentTarget.closest("dialog")
+                ) {
+                  const entry = performance.getEntriesByName(
+                    e.currentTarget.currentSrc
+                  )[0] as PerformanceResourceTiming | undefined;
+                  if (entry && entry.startTime < 1500)
+                    sample(Math.round(entry.responseEnd));
+                }
+              }}
               draggable={false}
             />
           </picture>

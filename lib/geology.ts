@@ -64,3 +64,31 @@ export function angleText(n: number) {
     "″"
   );
 }
+
+/** Ratio of target to physical units. The reference particle is a sphere. */
+export function demScale(
+  d: number,
+  rho: number,
+  g: number,
+  d2: number,
+  m2: number,
+  g2: number
+) {
+  if (![d, rho, g, d2, m2, g2].every((v) => Number.isFinite(v) && v > 0))
+    return null;
+  const length = d2 / d,
+    mass = m2 / ((Math.PI * rho * d ** 3) / 6),
+    time = Math.sqrt((length * g) / g2);
+  const factors = {
+    length,
+    mass,
+    time,
+    density: mass / length ** 3,
+    stress: mass / (length * time ** 2),
+    speed: length / time,
+    force: (mass * length) / time ** 2
+  };
+  return Object.values(factors).every((v) => v > 0 && Number.isFinite(v))
+    ? factors
+    : null;
+}

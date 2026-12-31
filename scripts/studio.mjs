@@ -1,3 +1,4 @@
+import { archive, library, issues } from "./studio-library.mjs";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -53,7 +54,8 @@ function list() {
   ];
 }
 function inspect(file, raw) {
-  if (/^---[^\r\n]*[a-z]/i.test(raw)) throw Error("请使用默认 YAML 元数据");
+  if (/^---/.test(raw) && !/^---\r?\n/.test(raw))
+    throw Error("请使用默认 YAML 元数据");
   const json = file.endsWith(".json");
   const metadata = json ? JSON.parse(raw) : matter(raw).data;
   if (file === "profile.json") {
@@ -67,8 +69,13 @@ function inspect(file, raw) {
         allowedTags: sanitize.defaults.allowedTags.filter((t) => t !== "a"),
         allowedAttributes: {}
       });
-  return { html, title: metadata.title || metadata.name };
+  return {
+    html,
+    title: metadata.title || metadata.name,
+    warnings: issues(raw)
+  };
 }
+const manage = library(local, groups, list);
 async function action(req) {
   let length = 0;
   const buffers = [];
@@ -77,14 +84,32 @@ async function action(req) {
     if (length > 70 * 1024 * 1024) throw Error("请求过大");
     buffers.push(chunk);
   }
-  const { op, file, raw, version } = JSON.parse(Buffer.concat(buffers));
+  const params = JSON.parse(Buffer.concat(buffers));
+  const { op, file, raw, version } = params;
+  if (
+    [
+      "plan",
+      "import",
+      "recycle",
+      "recover",
+      "trash",
+      "history",
+      "revision",
+      "changes"
+    ].includes(op)
+  )
+    return manage(params);
   if (op === "list") return list();
-  if (op === "check") {
+  if (op === "check" || op === "verify") {
     try {
       return (
         await promisify(execFile)(
           process.execPath,
-          ["scripts/validate-content.mjs"],
+          [
+            op === "verify"
+              ? "scripts/verify-release.mjs"
+              : "scripts/validate-content.mjs"
+          ],
           { timeout: 30000 }
         )
       ).stdout;
@@ -146,15 +171,7 @@ async function action(req) {
   if (version) {
     const old = fs.readFileSync(p);
     if (hash(old) !== version) throw Error("原文件已变化，请重新打开核对");
-    fs.mkdirSync(".studio-backups", { recursive: true });
-    fs.writeFileSync(
-      path.join(
-        ".studio-backups",
-        Date.now() + "-" + path.basename(p) + ".bak"
-      ),
-      old,
-      { flag: "wx" }
-    );
+    archive(file, old);
   }
   fs.writeFileSync(p, raw, { flag: version ? "w" : "wx" });
   return { version: hash(raw) };

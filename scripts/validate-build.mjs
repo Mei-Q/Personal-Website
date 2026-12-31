@@ -165,6 +165,32 @@ for (const name of [
   "reader-assets/icon-512.png"
 ])
   assert(existsSync(join(assets, name)), name);
+const searchFile = (name) =>
+  readFileSync(
+    join(root, "search-data", name + (exportStatic ? ".json" : ".json.body"))
+  );
+const catalog = JSON.parse(searchFile("catalog"));
+assert.deepEqual(
+  catalog.map((i) => i.href),
+  index.map((i) => i.href),
+  "Search catalog mismatch"
+);
+for (const group of ["posts", "tutorials", "projects", "papers"]) {
+  assert.deepEqual(
+    JSON.parse(searchFile(group)),
+    index
+      .filter((i) => i.collection === group)
+      .map(({ href, segments, plainText }) => ({ href, segments, plainText })),
+    group + " search index is inconsistent"
+  );
+}
+console.log(
+  "Search catalog " +
+    searchFile("catalog").length +
+    " bytes; full index " +
+    Buffer.byteLength(JSON.stringify(index)) +
+    " bytes."
+);
 const previews = JSON.parse(readFileSync(".reader-cache/index.json", "utf8"));
 for (const [href, preview] of Object.entries(previews)) {
   const directory = join(assets, "reader-assets", preview.id);

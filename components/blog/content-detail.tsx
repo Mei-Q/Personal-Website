@@ -1,3 +1,4 @@
+import { FastLink } from "@/components/reader/fast-link";
 import {
   CalendarDays,
   Clock3,
@@ -203,6 +204,9 @@ function DownloadPanel({ item }: { item: ContentItem }) {
 }
 
 export function ContentDetail({ item, previous, next }: ContentDetailProps) {
+  const markdown = item.attachments.some((a) =>
+    a.href.endsWith("/" + encodeURIComponent(item.slug) + ".md")
+  );
   const hasBody = Boolean(item.body.trim());
   const files = getReaderFiles(item).filter(
     (f) => f.preview || (f.type === "PDF" && f.href.startsWith("/files/"))
@@ -220,7 +224,7 @@ export function ContentDetail({ item, previous, next }: ContentDetailProps) {
     : [];
   const body = hasBody ? (
     <div className="prose prose-neutral max-w-none dark:prose-invert sm:prose-lg prose-headings:scroll-mt-24 prose-headings:tracking-normal prose-p:leading-8 prose-a:no-underline prose-pre:text-sm hover:prose-a:underline">
-      <MdxRenderer source={item.body} />
+      <MdxRenderer source={item.body} markdown={markdown} />
     </div>
   ) : null;
 
@@ -289,7 +293,9 @@ export function ContentDetail({ item, previous, next }: ContentDetailProps) {
               {!integrated && body}
               {files.length > 0 ? (
                 <DocumentReader title={item.title} files={files}>
-                  {integrated ? <MdxRenderer source={item.body} /> : null}
+                  {integrated ? (
+                    <MdxRenderer source={item.body} markdown={markdown} />
+                  ) : null}
                 </DocumentReader>
               ) : !hasBody ? (
                 <FileOnlyNotice item={item} />
@@ -297,6 +303,18 @@ export function ContentDetail({ item, previous, next }: ContentDetailProps) {
               <PrevNext previous={previous} next={next} />
             </div>
             <aside className="space-y-5 lg:order-none lg:sticky lg:top-28 lg:self-start">
+              {item.tags.includes("本科毕业设计") && (
+                <div className="lab-card grid gap-3 text-sm">
+                  <FastLink
+                    className="font-semibold text-lab-teal"
+                    href="/research"
+                  >
+                    走滑断层研究专题 ↗
+                  </FastLink>
+                  <FastLink href="/tools#dem">计算归一化参数</FastLink>
+                  <FastLink href="/models#fault">查看三维错动示意</FastLink>
+                </div>
+              )}
               <MetadataPanel item={item} />
               <DownloadPanel item={item} />
               <TableOfContents headings={item.headings} />

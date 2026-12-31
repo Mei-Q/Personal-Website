@@ -50,7 +50,7 @@ export function getSegments(item: ContentItem) {
           .trim();
         if (text)
           segments.push({
-            text: text.slice(0, 4000),
+            text: text,
             file: f.key,
             page: i + 1
           });
@@ -61,21 +61,44 @@ export function getSegments(item: ContentItem) {
       );
       const text =
         p.kind === "code"
-          ? String(content.source).slice(0, 30000)
+          ? String(content.source)
           : String(content.html)
               .replace(/<[^>]+>/g, " ")
-              .replace(/\s+/g, " ")
-              .slice(0, 30000);
+              .replace(/\s+/g, " ");
       if (text) segments.push({ text, file: f.key });
     }
   }
-  const sections = item.body.split(/^#{2,3}\s+.+$/gm).slice(1);
-  item.headings.forEach((h, i) => {
-    if (sections[i])
-      segments.push({
-        section: h.id,
-        text: (h.text + " " + sections[i]).slice(0, 3000)
-      });
-  });
+  // Keep the introduction and every fenced block. A Python comment is not a heading.
+  let section: string | undefined;
+  let heading = 0,
+    block = 0;
+  let fence = "";
+  let lines: string[] = [];
+  function flush() {
+    const text = lines.join("\n");
+    if (text.trim())
+      segments.push({ text, section, ...(fence ? { block } : {}) });
+    lines = [];
+  }
+  for (const line of item.body.split(/\r?\n/)) {
+    const marker = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+    if (fence) {
+      if (marker?.startsWith(fence) && line.trim() === marker) {
+        flush();
+        fence = "";
+      } else lines.push(line);
+    } else if (marker) {
+      flush();
+      fence = marker;
+      block++;
+    } else {
+      if (/^\s*#{2,3}\s+/.test(line)) {
+        flush();
+        section = item.headings[heading++]?.id;
+      }
+      lines.push(line);
+    }
+  }
+  flush();
   return segments;
 }

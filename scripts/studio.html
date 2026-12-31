@@ -67,6 +67,7 @@
       flex: 1;
       min-width: 160px;
     }
+    #batchDrop,
     #drop {
       border: 2px dashed #94b9b0;
       padding: 12px;
@@ -74,6 +75,35 @@
     }
     small {
       color: #53675e;
+    }
+    details {
+      margin: 18px 0;
+      padding: 16px;
+      background: #fff;
+      border: 1px solid #dce6e1;
+      border-radius: 12px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 650;
+      color: #075e58;
+    }
+    #plan label {
+      display: block;
+      padding: 10px 2px;
+      border-bottom: 1px solid #dce6e1;
+      overflow-wrap: anywhere;
+    }
+    #plan small {
+      display: block;
+      margin-left: 24px;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    #batchDrop {
+      background: #f1faf7;
     }
   </style>
   <h1>Sweet Lemon · 本地工作台</h1>
@@ -96,6 +126,32 @@
       新建 Markdown
     </button>
   </nav>
+  <details open>
+    <summary>批量导入 · Markdown / PDF</summary>
+    <p>
+      仅处理可信文件，默认导入上方选定栏目。文件夹中的 Word
+      和其他格式会跳过。同名 Markdown 和 PDF 自动关联。文件名不同时，可以为 PDF
+      选择同栏目的文章。
+    </p>
+    <div id="batchDrop">
+      <label
+        >选择文件 <input id="batch" type="file" accept=".md,.pdf" multiple
+      /></label>
+      <label
+        >选择文件夹 <input id="folder" type="file" multiple webkitdirectory
+      /></label>
+      <p>可拖入文件或文件夹，先检查再写入。目录层级不会保留。</p>
+    </div>
+    <div id="plan"></div>
+    <small
+      >导入的文章和 PDF 元数据标为 draft，核对后分别改为 false。PDF
+      会直接写入公开资料目录，草稿标记无法限制原件访问。不要导入私密资料或将未审核文稿提交至公开仓库。</small
+    >
+    <nav>
+      <button id="import" disabled>导入所选文件</button
+      ><output id="feedback"></output>
+    </nav>
+  </details>
   <div id="drop">
     拖入单个附件或选择文件，保存到选定栏目并创建同名元数据。
     <input type="file" id="upload" />
@@ -114,7 +170,25 @@
     profile.json 修改首页介绍。修改已有文件会保存本地备份。</small
   >
   <details>
+    <summary>版本历史与回收站</summary>
+    <nav>
+      <button id="history">查看当前文稿历史</button
+      ><button id="recycle">移入回收站</button
+      ><button id="trash">打开回收站</button>
+    </nav>
+    <small
+      >回收只移动 Markdown / MDX
+      和匹配的导出副本。单独的附件保留原位。还原后需重新构建。</small
+    >
+    <div id="records"></div>
+  </details>
+  <details>
     <summary>发布管理</summary>
+    <nav>
+      <button id="changes">检查 Git 与暂存清单</button
+      ><button id="verify">联网核验双站版本</button>
+    </nav>
+    <pre id="diff"></pre>
     在终端用 git add 指定文件，再运行 npm run
     release。工具会检查暂存范围和构建结果，先确认提交，再确认推送与双站部署。此页面不直接访问远程仓库。
   </details>
@@ -169,7 +243,7 @@
         const data = await api("preview", { raw });
         if (raw !== ed.value) return;
         el("preview").innerHTML = data.html;
-        statusBox.textContent = data.title;
+        statusBox.textContent = [data.title, ...data.warnings].join(" · ");
         if (!data.html)
           el("preview").textContent = JSON.stringify(JSON.parse(raw), null, 2);
       } catch (e) {
@@ -246,6 +320,260 @@
     el("drop").ondrop = (e) => {
       e.preventDefault();
       upload(e.dataTransfer.files[0]);
+    };
+    let queue = [],
+      seq = 0;
+    const feedback = el("feedback");
+    async function collect(entry) {
+      if (entry.isFile)
+        return [await new Promise((ok, no) => entry.file(ok, no))];
+      const reader = entry.createReader(),
+        all = [];
+      while (true) {
+        const files = await new Promise((ok, no) => reader.readEntries(ok, no));
+        if (!files.length) return all;
+        for (const file of files) all.push(...(await collect(file)));
+      }
+    }
+    const encode = (f) =>
+      new Promise((ok, no) => {
+        const reader = new FileReader();
+        reader.onload = () => ok(reader.result.split(",")[1]);
+        reader.onerror = () => no(Error("读取失败"));
+        reader.readAsDataURL(f);
+      });
+    async function plan(files) {
+      const run = ++seq;
+      queue = [];
+      el("import").disabled = true;
+      feedback.textContent = "正在检查…";
+      el("plan").replaceChildren();
+      const group = el("group").value,
+        seen = new Set(),
+        paths = new Set(),
+        stems = new Set();
+      for (const f of files) {
+        const row = document.createElement("label");
+        const note = document.createElement("small");
+        row.append(document.createTextNode(f.name), note);
+        el("plan").append(row);
+        try {
+          if (!/\.(md|pdf)$/i.test(f.name))
+            throw Error("跳过 · 仅支持 md 和 pdf");
+          if (f.size > (/\.pdf$/i.test(f.name) ? 52428800 : 2000000))
+            throw Error("文件过大");
+          const info = await api("plan", {
+            name: f.name,
+            group,
+            data: await encode(f)
+          });
+          if (run !== seq) return;
+          if (seen.has(info.digest) || paths.has(info.file))
+            throw Error("批次中重复或目标文件名冲突");
+          const check = document.createElement("input");
+          check.type = "checkbox";
+          check.checked = !info.warnings.length;
+          seen.add(info.digest);
+          paths.add(info.file);
+          if (stems.has(info.slug)) info.warnings.push("将与同名文稿合并");
+          stems.add(info.slug);
+          row.prepend(check);
+          note.textContent = [
+            info.file,
+            info.title,
+            info.description,
+            ...info.tags,
+            ...info.warnings
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          queue.push({ f, group, info, check });
+        } catch (e) {
+          if (run !== seq) return;
+          note.textContent = e.message;
+        }
+      }
+      const choices = [
+        ...new Set([
+          ...queue.filter((q) => !q.info.pdf).map((q) => q.info.slug),
+          ...[...el("pick").options]
+            .map((o) => o.value)
+            .filter(
+              (v) =>
+                v.startsWith("content/" + group + "/") && /\.mdx?$/i.test(v)
+            )
+            .map((v) =>
+              v
+                .split("/")
+                .pop()
+                .replace(/\.mdx?$/i, "")
+            )
+        ])
+      ];
+      for (const item of queue.filter((q) => q.info.pdf)) {
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", "关联文章 " + item.f.name);
+        select.add(new Option("使用原名对应的网址", ""));
+        for (const slug of choices)
+          if (/^[a-z0-9\u3400-\u9fff-]+$/.test(slug))
+            select.add(new Option("关联至 " + slug, slug));
+        const guess = item.info.slug.replace(
+          /-?(标注版|原版|完整版|修订版)$/,
+          ""
+        );
+        if (choices.includes(item.info.slug)) select.value = item.info.slug;
+        else if (choices.includes(guess)) select.value = guess;
+        item.select = select;
+        item.check.parentNode.after(select);
+      }
+      feedback.textContent =
+        queue.length + " 项可选，" + (files.length - queue.length) + " 项跳过";
+      el("import").disabled = !queue.length;
+    }
+    for (const id of ["batch", "folder"])
+      el(id).onchange = (e) => plan([...e.target.files]);
+    el("batchDrop").ondragover = (e) => e.preventDefault();
+    el("batchDrop").ondrop = async (e) => {
+      e.preventDefault();
+      try {
+        const entries = [...e.dataTransfer.items]
+          .map((i) => i.webkitGetAsEntry?.())
+          .filter(Boolean);
+        await plan(
+          entries.length
+            ? (await Promise.all(entries.map(collect))).flat()
+            : [...e.dataTransfer.files]
+        );
+      } catch (e) {
+        feedback.textContent = e.message;
+      }
+    };
+    el("group").onchange = () => {
+      seq++;
+      queue = [];
+      el("plan").replaceChildren();
+      feedback.textContent = "";
+      el("import").disabled = true;
+      el("folder").value = el("batch").value = "";
+    };
+    el("import").onclick = async () => {
+      const selected = queue
+        .filter((i) => i.check.checked && !i.check.disabled)
+        .map((i) => ({ ...i, attachTo: i.select?.value }))
+        .sort((a, b) => Number(a.info.pdf) - Number(b.info.pdf));
+      if (!selected.length) {
+        feedback.textContent = "请勾选要导入的资料";
+        return;
+      }
+      if (
+        !confirm(
+          "确认写入以下本地文件？PDF 会放入公开目录。\n" +
+            selected
+              .map((i) => i.info.file + (i.attachTo ? " → " + i.attachTo : ""))
+              .join("\n")
+        )
+      )
+        return;
+      el("import").disabled = true;
+      let count = 0;
+      for (const { f, info, group, check, attachTo } of selected) {
+        try {
+          await api("import", {
+            name: f.name,
+            group,
+            data: await encode(f),
+            confirmDigest: info.fingerprint,
+            attachTo
+          });
+          check.checked = false;
+          check.disabled = true;
+          count++;
+          check.parentNode.querySelector("small").textContent =
+            info.file + " · 已写入";
+        } catch (e) {
+          check.parentNode.querySelector("small").textContent = e.message;
+        }
+      }
+      feedback.textContent =
+        "已导入 " + count + " 项，失败 " + (selected.length - count) + " 项";
+      el("import").disabled = false;
+      await refresh();
+    };
+    for (const op of ["trash", "history"])
+      el(op).onclick = async () => {
+        try {
+          const records = await api(op),
+            box = el("records");
+          box.replaceChildren();
+          if (!records.length) box.textContent = "暂无记录";
+          for (const rec of records) {
+            const b = document.createElement("button");
+            b.textContent =
+              (op === "trash" ? "还原 " : "载入编辑器 ") +
+              rec.file +
+              " · " +
+              new Date(rec.time).toLocaleString();
+            b.onclick = async () => {
+              try {
+                if (!clean()) return;
+                if (op === "trash") {
+                  if (!confirm("确认还原 " + rec.file + " ？")) return;
+                  const f = await api("recover", { id: rec.id });
+                  await refresh();
+                  await load(f);
+                  el("trash").click();
+                } else {
+                  if (file !== rec.file) throw Error("请先打开对应文稿");
+                  ed.value = await api("revision", { id: rec.id });
+                  await preview();
+                }
+              } catch (e) {
+                err(e);
+              }
+            };
+            box.append(b);
+          }
+        } catch (e) {
+          err(e);
+        }
+      };
+    el("recycle").onclick = async () => {
+      if (
+        !version ||
+        !clean() ||
+        !confirm(
+          "确认移入回收站：" + file + " ？同名导出副本也会移出公开目录。"
+        )
+      )
+        return;
+      try {
+        await api("recycle");
+        ed.value = original = "";
+        file = version = "";
+        await refresh();
+        await load("profile.json");
+        el("trash").click();
+      } catch (e) {
+        err(e);
+      }
+    };
+    el("changes").onclick = async () => {
+      try {
+        el("diff").textContent = await api("changes");
+      } catch (e) {
+        el("diff").textContent = e.message;
+      }
+    };
+    el("verify").onclick = async () => {
+      el("verify").disabled = true;
+      el("diff").textContent = "正在读取主站与镜像站…";
+      try {
+        el("diff").textContent = await api("verify");
+      } catch (e) {
+        el("diff").textContent = e.message;
+      } finally {
+        el("verify").disabled = false;
+      }
     };
     window.onbeforeunload = (e) => {
       if (ed.value !== original) {

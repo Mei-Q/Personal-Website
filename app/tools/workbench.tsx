@@ -1,6 +1,8 @@
 "use client";
-import { useState } from "react";
-import { angleText, dipAngle, rad, utm } from "@/lib/geology";
+import { useEffect, useState } from "react";
+import { demScale, angleText, dipAngle, rad, utm } from "@/lib/geology";
+import dynamic from "next/dynamic";
+const DataTools = dynamic(() => import("./data-tools"));
 import { download } from "@/components/study/library";
 import { FastLink } from "@/components/reader/fast-link";
 function field(label: string, n: number, change: (v: number) => void) {
@@ -332,13 +334,160 @@ function Reference() {
     </div>
   );
 }
+const initial = [2, 4800, 10, 1, 1, 1, 1000, 0.01];
+function Dem() {
+  const [v, change] = useState(initial);
+  const k = demScale(v[0], v[1], v[2], v[3], v[4], v[5]);
+  const rows = k
+    ? ([
+        ["长度", k.length],
+        ["质量", k.mass],
+        ["时间", k.time],
+        ["密度", k.density],
+        ["应力与模量", k.stress],
+        ["速度", k.speed],
+        ["力", k.force],
+        ["模型密度", v[1] * k.density],
+        ["模型杨氏模量", v[6] * 1e6 * k.stress],
+        ["模型加载速度", v[7] * k.speed]
+      ] as const)
+    : [];
+  const valid = k && v[6] > 0 && rows.every(([, n]) => Number.isFinite(n));
+  return (
+    <div className="cols">
+      <section className="lab-card stack">
+        <h2>DEM 归一化</h2>
+        <small>按球形参考颗粒换算。默认值来自走滑断层归一化笔记。</small>
+        {[
+          "物理直径 (m)",
+          "物理密度 (kg/m³)",
+          "物理重力 (m/s²)",
+          "目标直径 (RL)",
+          "目标质量 (RM)",
+          "目标重力 (RL/RT²)",
+          "杨氏模量 (MPa)",
+          "加载速度 (m/s)"
+        ].map((label, i) => (
+          <div key={label}>
+            {field(label, v[i], (n) =>
+              change(v.map((val, j) => (j === i ? n : val)))
+            )}
+          </div>
+        ))}
+        <div className="row">
+          <button onClick={() => change(initial)}>恢复笔记参数</button>
+          <FastLink href="/posts/dem-normalization">查看推导 ↗</FastLink>
+        </div>
+      </section>
+      <section className="lab-card stack">
+        <h2>换算系数与模型参数</h2>
+        {valid ? (
+          <>
+            <small>
+              前七项为 SI 数值到模型数值的乘数。时间系数取 √(长度系数 × 物理重力
+              / 目标重力)。
+            </small>
+            {rows.map(([label, n]) => (
+              <div key={label} className="row justify-between">
+                {label}
+                <output>{Number(n.toPrecision(8))}</output>
+              </div>
+            ))}
+            <button
+              onClick={() =>
+                download(
+                  "DEM.csv",
+                  "\uFEFF参数,数值\n" + rows.map((r) => r.join(",")).join("\n")
+                )
+              }
+            >
+              导出 CSV
+            </button>
+          </>
+        ) : (
+          <p role="alert">请输入有限数值。除速度外，所有参数必须为正。</p>
+        )}
+      </section>
+    </div>
+  );
+}
+function Elastic() {
+  const [e, E] = useState(30),
+    [nu, N] = useState(0.25),
+    [p, P] = useState(10);
+  return (
+    <div className="cols">
+      <section className="lab-card stack">
+        <h2>各向同性线弹性参数</h2>
+        {field("杨氏模量 (GPa)", e, E)}
+        {field("泊松比", nu, N)}
+        {e > 0 && Number.isFinite(e) && nu > -1 && nu < 0.5 ? (
+          <>
+            <output>
+              剪切模量 G = {(e / (2 * (1 + nu))).toPrecision(6)} GPa
+            </output>
+            <output>
+              体积模量 K = {(e / (3 * (1 - 2 * nu))).toPrecision(6)} GPa
+            </output>
+          </>
+        ) : (
+          <p>要求 E &gt; 0 且 −1 &lt; ν &lt; 0.5</p>
+        )}
+      </section>
+      <section className="lab-card stack">
+        <h2>应力单位</h2>
+        {field("应力 (MPa)", p, P)}
+        {Number.isFinite(p) && (
+          <output>
+            {p * 1e6} Pa = {p * 1e3} kPa = {p / 1e3} GPa
+          </output>
+        )}
+      </section>
+    </div>
+  );
+}
 export default function Workbench() {
   const [tab, T] = useState(0);
+  useEffect(() => {
+    const sync = () =>
+      T(
+        Math.max(
+          0,
+          ["#dip", "#units", "#minerals", "#dem", "#elastic", "#data"].indexOf(
+            location.hash
+          )
+        )
+      );
+    const id = requestAnimationFrame(sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, []);
   return (
     <div className="stack">
       <div className="row">
-        {["产状与投影", "坐标与换算", "矿物、年代与配色"].map((v, i) => (
-          <button key={i} aria-pressed={tab === i} onClick={() => T(i)}>
+        {[
+          "产状与投影",
+          "坐标与换算",
+          "矿物、年代与配色",
+          "DEM 归一化",
+          "岩石力学",
+          "数据与代码"
+        ].map((v, i) => (
+          <button
+            key={i}
+            aria-pressed={tab === i}
+            onClick={() => {
+              T(i);
+              history.replaceState(
+                history.state,
+                "",
+                ["#dip", "#units", "#minerals", "#dem", "#elastic", "#data"][i]
+              );
+            }}
+          >
             {v}
           </button>
         ))}
@@ -346,6 +495,9 @@ export default function Workbench() {
           钻孔、XYZ 与三维模型 ↗
         </FastLink>
       </div>
+      {tab === 3 && <Dem />}
+      {tab === 4 && <Elastic />}
+      {tab === 5 && <DataTools />}
       <div hidden={tab !== 0}>
         <Dip />
       </div>
